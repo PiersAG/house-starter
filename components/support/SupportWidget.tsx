@@ -97,7 +97,7 @@ export function SupportWidget({ appId, defaultFrom = "", endpoint }: SupportWidg
     <div
       role="dialog"
       aria-label="Support"
-      className="fixed inset-x-4 bottom-4 z-50 rounded-xl border border-border bg-card p-4 shadow-xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-80"
+      className="fixed inset-x-4 bottom-4 z-50 rounded-lg border border-border bg-card p-4 shadow-lg sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-80"
     >
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-semibold text-text-primary">Get support</h3>

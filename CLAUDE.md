@@ -17,6 +17,24 @@ Never skip tests.
 Ask before any destructive operation.
 Commit after each working increment, not at end of session.
 
+# Design standard (app-business-core #1299, checked at the end of every build phase)
+
+Version 0 must look best in class and must not look as though AI made it.
+DESIGN.md section 11 lists every rule; the factory's design:standard check
+fails the phase on any of these:
+colour only from theme tokens (no bg-indigo-500, no hex, no bare white/black);
+no gradients; type and spacing only from the scales (no text-[17px], p-[13px]);
+corners only rounded-lg / rounded-md / rounded-sm (the theme's radius) or
+rounded-full for pills and avatars; shadows at most shadow-lg, on floating
+layers only, no glows or blurred blobs; no animate-bounce/ping and transitions
+150-300 ms; fonts only through the theme; no inline visual styles; icons from
+lucide-react, never emoji; no stock marketing phrases ("unlock the power of",
+"seamless", "supercharge" ...). Keep app/globals.css's prefers-reduced-motion
+block. One primary action per screen, a layout shaped by what this product's
+customer does most, and every state designed (empty, loading, error, focus,
+disabled). A line that must break a rule carries
+`design-standard: allow <RULE-ID> <reason>` on the same line.
+
 # Input, data and code rules (enforced by the factory's security gate and lint)
 
 Validate every request with lib/validation/input.ts before business logic:
