@@ -99,7 +99,13 @@ test("three clicks in the middle of the sign-up make one account", async ({ page
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: /create account/i }).click();
-  await expect(page.getByRole("alert")).toBeVisible({ timeout: 60_000 });
+  // The form's own error, by its text: Next's route announcer is also role="alert",
+  // so a bare getByRole("alert") can match two elements and fail strict mode
+  // (house-starter #182's CI, 9 Dec 2026).
+  await expect(
+    page.getByRole("alert").filter({ hasText: /already exists/i }),
+    "the address is refused as already taken",
+  ).toBeVisible({ timeout: 60_000 });
   await signIn(page, { email, password: PASSWORD });
   watch.check("three clicks");
 });

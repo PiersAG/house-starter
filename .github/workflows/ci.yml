@@ -373,6 +373,18 @@ jobs:
       - name: Security audit
         run: npm audit --audit-level high --omit=dev
 
+      # Every locked package, build tools included, at every severity — what
+      # Dependabot counts (app-business-core AUTO-454-FIX2, 9 Dec 2026). The step
+      # above judges only what ships to customers, so four minimatch advisories
+      # (published 1-4 Dec) on a lint tool passed every pull request, and
+      # Dependabot raised them on main at the next merge, holding the landing.
+      # npm's audit reads GitHub's advisory database, the one Dependabot reads.
+      # A flagged package is moved to a fixed version (an override when it is
+      # nested), never ignored.
+      - name: Advisory audit of the whole lock file (build tools included)
+        if: always()
+        run: npm audit --package-lock-only --audit-level low
+
       # Anti-slopsquatting: for every dependency outside the pinned
       # house-starter baseline (scripts/deps-baseline.json), verify it exists
       # on the npm registry, the resolved version is >= 14 days old, and the
