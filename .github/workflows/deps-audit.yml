@@ -52,6 +52,13 @@ jobs:
       - name: Dependency existence check (anti-slopsquatting) and lockfile audit
         run: python3 scripts/check-deps-existence.py --workspace . --cache-dir "$RUNNER_TEMP/deps-audit"
 
+      # A new advisory on any locked package (build tools included) turns this
+      # morning run red, so it is fixed before the next merge meets it as a
+      # Dependabot rise (app-business-core AUTO-454-FIX2, 9 Dec 2026).
+      - name: Advisory audit of the whole lock file (build tools included)
+        if: always()
+        run: npm audit --package-lock-only --audit-level low
+
       - name: Save the download-count cache
         if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

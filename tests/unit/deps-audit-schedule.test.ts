@@ -31,6 +31,21 @@ describe("daily dependency audit", () => {
     expect(wf).not.toMatch(/contents:\s*write/);
   });
 
+  // app-business-core AUTO-454-FIX2 (9 Dec 2026): four minimatch advisories on a
+  // lint tool passed every pull request, because CI's audit leaves build tools out
+  // (--omit=dev) and counts only high ones, and Dependabot raised them on main at
+  // the next merge. Both CI and the daily run audit the whole lock file, every
+  // severity, build tools included — what Dependabot counts.
+  it("audits every locked package, build tools included, in CI and daily", () => {
+    const whole = "npm audit --package-lock-only --audit-level low";
+    for (const file of [".github/workflows/ci.yml", ".github/workflows/deps-audit.yml"]) {
+      const text = read(file);
+      expect(text, `${file} lacks the whole-lock audit`).toContain(whole);
+      const line = text.split("\n").find((l) => l.includes(whole))!;
+      expect(line, `${file}: the whole-lock audit must not leave build tools out`).not.toMatch(/--omit/);
+    }
+  });
+
   it("is not limited to pull requests or pushes", () => {
     expect(wf).not.toMatch(/^\s*(pull_request|push):/m);
   });
