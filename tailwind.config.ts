@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 import forms from "@tailwindcss/forms";
 import containerQueries from "@tailwindcss/container-queries";
+import plugin from "tailwindcss/plugin";
 
 /* ── THE RESPONSIVE FOUNDATION (card 2.3.15) ──────────────────────────────────
  *
@@ -72,6 +73,60 @@ function assertZoomHeadroom(minPx: number, maxPx: number): void {
     );
   }
 }
+
+/** The fluid type scale: step -> [size at 320px, size at 1280px, line-height].
+ *  Exported so tests read the same numbers the tokens are built from. Each pair
+ *  stays inside its 2x zoom ceiling — see fluid(). */
+export const FLUID_TYPE: Record<string, [number, number, string]> = {
+  xs: [13, 14, "1.5"],
+  sm: [14, 15, "1.5"],
+  base: [16, 18, "1.6"],
+  lg: [18, 21, "1.5"],
+  xl: [21, 25, "1.4"],
+  "2xl": [25, 31, "1.3"],
+  "3xl": [30, 42, "1.2"],
+  "4xl": [35, 56, "1.1"],
+};
+
+/** System stacks — what renders before a theme font loads, or if it never does.
+ *  Tailwind's own defaults, so an app with no theme fonts looks exactly as the
+ *  template did before fonts became themeable. */
+const SYSTEM_SANS =
+  'ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"';
+const SYSTEM_MONO =
+  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
+
+/**
+ * The typography TOKENS, on :root (card LNF.08, A2).
+ *
+ * WHY A FALLBACK INSIDE EVERY var(). A font-family whose var() points at an
+ * undefined custom property is "invalid at computed-value time": the browser
+ * drops the whole declaration and the text inherits the initial font — a
+ * SERIF, on every page, with no error. app/fonts.ts always defines the theme
+ * variables, but a fallback in the var() means a missing or renamed font file
+ * degrades to the system stack instead of to Times.
+ *
+ * WHY HERE AND NOT IN globals.css: the same reason as the fluid scale above —
+ * build-init overwrites app/globals.css with the design stage's output for
+ * every app, and never touches this file.
+ */
+export const TYPOGRAPHY_TOKENS: Record<string, string> = {
+  "--font-sans": `var(--font-theme-sans, ui-sans-serif), ${SYSTEM_SANS}`,
+  "--font-display": `var(--font-theme-display, var(--font-theme-sans, ui-sans-serif)), ${SYSTEM_SANS}`,
+  "--font-mono": SYSTEM_MONO,
+  ...Object.fromEntries(
+    Object.entries(FLUID_TYPE).map(([step, [min, max]]) => [`--text-fluid-${step}`, fluid(min, max)]),
+  ),
+};
+
+const typography = plugin(({ addBase }) => {
+  addBase({
+    ":root": TYPOGRAPHY_TOKENS,
+    // Headings take the theme's display face by default, so a theme with a
+    // separate heading font shows it with no class on every <h1>.
+    "h1, h2, h3, h4, h5, h6": { fontFamily: "var(--font-display)" },
+  });
+});
 
 const config: Config = {
   content: [
@@ -175,17 +230,37 @@ const config: Config = {
       /* ── Fluid type ────────────────────────────────────────────────────────
          Added ALONGSIDE Tailwind's own scale, never replacing it: `text-sm`,
          `text-lg` and friends are untouched, so nothing already built shifts.
-         Reach for `text-fluid-*` in new UI. The pairs are (size at 320px, size
-         at 1280px); each stays inside its 2x zoom ceiling — see fluid(). */
-      fontSize: {
-        "fluid-xs": [fluid(13, 14), { lineHeight: "1.5" }],
-        "fluid-sm": [fluid(14, 15), { lineHeight: "1.5" }],
-        "fluid-base": [fluid(16, 18), { lineHeight: "1.6" }],
-        "fluid-lg": [fluid(18, 21), { lineHeight: "1.5" }],
-        "fluid-xl": [fluid(21, 25), { lineHeight: "1.4" }],
-        "fluid-2xl": [fluid(25, 31), { lineHeight: "1.3" }],
-        "fluid-3xl": [fluid(30, 42), { lineHeight: "1.2" }],
-        "fluid-4xl": [fluid(35, 56), { lineHeight: "1.1" }],
+         Reach for `text-fluid-*` in new UI.
+
+         Each step reads a TOKEN, `--text-fluid-<step>` (card LNF.08, A2), the
+         same way every colour reads `--<colour>`. The token's value is the
+         clamp() from FLUID_TYPE above, set on :root by the typography plugin
+         (also above) — so it reaches every generated app even
+         though build-init overwrites app/globals.css. An app or theme that
+         wants a different scale sets the token in its own :root (later in the
+         stylesheet, so it wins); nothing here has to change. */
+      fontSize: Object.fromEntries(
+        Object.entries(FLUID_TYPE).map(([step, [, , lineHeight]]) => [
+          `fluid-${step}`,
+          [`var(--text-fluid-${step})`, { lineHeight }],
+        ]),
+      ),
+
+      /* ── Font families (card LNF.08, A2 — typography is half of a theme) ────
+         Every family reads a TOKEN, never a hardcoded name. The tokens are set
+         on :root by the typography plugin above, and each one first asks for
+         the font the applied THEME loads (app/fonts.ts sets
+         --font-theme-sans / --font-theme-display on <html>), then falls back
+         to the system stack. So:
+           font-sans     — body text (also the page default, via preflight)
+           font-display  — headings (h1–h6 get it by default, see the plugin)
+           font-mono     — code and keys; system monospace, not themed
+         Change an app's fonts by applying a different theme, not by editing
+         this file or importing a font in a component. */
+      fontFamily: {
+        sans: "var(--font-sans)",
+        display: "var(--font-display)",
+        mono: "var(--font-mono)",
       },
 
       /* ── Fluid spacing ─────────────────────────────────────────────────────
@@ -214,7 +289,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [forms, containerQueries],
+  plugins: [forms, containerQueries, typography],
 };
 
 export default config;

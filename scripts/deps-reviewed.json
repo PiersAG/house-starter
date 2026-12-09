@@ -1,6 +1,14 @@
 {
   "_comment": "Reviewed flags for the whole-lockfile audit (#749, agents/build/check_deps_existence.py rules 6-8). A flag passes only when an entry here names its package and rule (and, for a maintainer change or a new package, the exact people added) with a reason and a review date. Existence and lockfile-source failures can never be reviewed. This copy is the factory's: the build loop and the dashboard job read it, never a file in an app's workspace, so the build assistant cannot review its own packages. house-starter carries the same entries in scripts/deps-reviewed.json for the template's and every app's CI. Add an entry only after reading the package's registry record, in a reviewed pull request.",
   "reviewed": [
+    {
+      "package": "standardwebhooks",
+      "rule": "maintainer change",
+      "detail": "svixdev",
+      "reviewed_on": "2026-12-09",
+      "by": "Claude Code (Dispatch AUTO-454)",
+      "reason": "npm record read 2026-12-09 (Dispatch AUTO-454): versions 1.4.0 (2026-12-02) to 1.4.2 (2026-12-04) are published by GitHub Actions through npm trusted publishing and list maintainers tasn <npm@stosb.com> and svixdev <packaging+npm@svix.com>; 1.1.1 lists tasn alone. svixdev is Svix's own packaging account (svix.com), the company behind the Standard Webhooks project (repository github.com/standard-webhooks/standard-webhooks), whose founder publishes as tasn. The package has no install script (scripts are fmt, test, build, check, prepare and prepublishOnly; prepare runs only in a git checkout). The lockfile does not take 1.4.x: house-starter locks standardwebhooks 1.1.1, reached only through resend 6.32.1."
+    },
   {
    "package": "vite",
    "rule": "maintainer change",

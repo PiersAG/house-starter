@@ -90,6 +90,10 @@ snapping at breakpoints. Use `text-fluid-*` and the `fluid-*` spacing steps:
 Tailwind's own scales (`text-lg`, `p-4`) are untouched and still work — the
 fluid steps are additive. Reach for fluid in new UI.
 
+Each `text-fluid-*` step reads a token, `--text-fluid-<step>`, set on `:root`
+from the config (see docs/typography.md) — so an app can retune its scale by
+setting the tokens, without touching a component.
+
 ### The accessibility rule, and why the ceiling looks wrong
 
 Each fluid step is a `clamp()` whose **third argument is `2 × the minimum`** —
