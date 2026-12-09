@@ -9,9 +9,8 @@
  * text simply renders in another font.
  */
 import { describe, it, expect } from "vitest";
-import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import postcss from "postcss";
 import tailwindcss from "tailwindcss";
 import type { Config } from "tailwindcss";
@@ -19,6 +18,18 @@ import config, { TYPOGRAPHY_TOKENS } from "../../tailwind.config";
 
 const ROOT = resolve(__dirname, "../..");
 const read = (p: string) => readFileSync(resolve(ROOT, p), "utf8");
+
+/** Every .ts/.tsx file under `dir` — a plain walk, because a generated app or a
+ *  clean export of the template has no git history to ask. */
+function sources(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(resolve(ROOT, dir), { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...sources(path));
+    else if (/\.(ts|tsx)$/.test(entry.name)) out.push(relative(".", path));
+  }
+  return out;
+}
 
 async function build(markup: string, entry: string): Promise<string> {
   const result = await postcss([
@@ -62,8 +73,9 @@ describe("app/layout.tsx applies the theme's fonts", () => {
     // One place decides the fonts; a component importing its own would quietly
     // override the theme on that screen.
     const offenders: string[] = [];
-    const out = execSync("git ls-files app components lib", { cwd: ROOT, encoding: "utf8" });
-    for (const file of out.split("\n").filter((f) => /\.(ts|tsx)$/.test(f))) {
+    const files = ["app", "components", "lib"].flatMap(sources);
+    expect(files).toContain("app/layout.tsx");
+    for (const file of files) {
       if (file === "app/fonts.ts") continue;
       if (/from "next\/font\//.test(read(file))) offenders.push(file);
     }
