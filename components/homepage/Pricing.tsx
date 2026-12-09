@@ -57,7 +57,7 @@ export function Pricing({ pricing }: { pricing: HomepagePricing }) {
         {pricing.plans.map((plan, index) => (
           <li
             key={index}
-            className={`rounded-2xl border bg-surface p-6 sm:px-8 ${
+            className={`rounded-lg border bg-surface p-6 sm:px-8 ${
               plan.featured
                 ? "border-primary ring-1 ring-primary"
                 : "border-border"
