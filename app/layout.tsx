@@ -5,6 +5,7 @@ import { OfflineNotice } from "@/components/OfflineNotice";
 import { ErrorReporter } from "@/components/ErrorReporter";
 import { errorTrackingConfig } from "@/config/error-tracking";
 import { errorTrackingTarget } from "@/lib/observability/sentry-dsn";
+import { themeFontClassName } from "./fonts";
 import "./globals.css";
 
 // Title comes from the owner-set app name (settings registry), neutral
@@ -27,7 +28,9 @@ export default async function RootLayout({
   await headers();
 
   return (
-    <html lang="en">
+    // themeFontClassName sets the theme's font variables on <html>, so every
+    // page and portal below reads them through tailwind.config.ts (LNF.08).
+    <html lang="en" className={themeFontClassName}>
       <body className="bg-background text-text-primary">
         <OfflineNotice />
         {/* Browser errors to Sentry, through the app's own /api/error-report —

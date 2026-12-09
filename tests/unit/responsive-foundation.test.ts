@@ -18,7 +18,7 @@ import type { Config } from "tailwindcss";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import config from "../../tailwind.config";
+import config, { FLUID_TYPE, TYPOGRAPHY_TOKENS } from "../../tailwind.config";
 
 const ROOT = resolve(__dirname, "../..");
 
@@ -26,6 +26,14 @@ async function buildCss(markup: string): Promise<string> {
   const result = await postcss([
     tailwindcss({ ...(config as Config), content: [{ raw: markup, extension: "html" }] }),
   ]).process("@tailwind utilities;", { from: undefined });
+  return result.css;
+}
+
+/** The base layer alone — where the typography plugin puts its :root tokens. */
+async function buildBase(): Promise<string> {
+  const result = await postcss([
+    tailwindcss({ ...(config as Config), content: [{ raw: "<p></p>", extension: "html" }] }),
+  ]).process("@tailwind base;", { from: undefined });
   return result.css;
 }
 
@@ -53,9 +61,18 @@ describe("container queries", () => {
 });
 
 describe("fluid type and spacing", () => {
-  it("emits clamp() for a fluid font size", async () => {
+  it("a fluid font size reads its token, and the token is a clamp() (LNF.08)", async () => {
     const css = await buildCss('<p class="text-fluid-base"></p>');
-    expect(css).toMatch(/font-size:\s*clamp\(/);
+    expect(css).toMatch(/font-size:\s*var\(--text-fluid-base\)/);
+    const base = await buildBase();
+    expect(base).toMatch(/--text-fluid-base:\s*clamp\(/);
+  });
+
+  it("every fluid type step has its token defined on :root", async () => {
+    const base = await buildBase();
+    for (const step of Object.keys(FLUID_TYPE)) {
+      expect(base, `--text-fluid-${step} missing from the base layer`).toContain(`--text-fluid-${step}:`);
+    }
   });
 
   it("emits clamp() for fluid spacing", async () => {
@@ -75,11 +92,12 @@ describe("fluid type and spacing", () => {
 describe("WCAG 1.4.4 — fluid sizes must not block 200% text zoom", () => {
   const theme = (config as Config).theme!.extend!;
 
-  /** Every fluid step, as [name, clamp string]. */
+  /** Every fluid step, as [name, clamp string]. Type steps are read from the
+   *  tokens they resolve to (LNF.08), spacing straight from the config. */
   const steps: [string, string][] = [
-    ...Object.entries(theme.fontSize as Record<string, [string, unknown]>).map(
-      ([k, v]) => [`fontSize.${k}`, v[0]] as [string, string],
-    ),
+    ...Object.entries(TYPOGRAPHY_TOKENS)
+      .filter(([k]) => k.startsWith("--text-fluid-"))
+      .map(([k, v]) => [k, v] as [string, string]),
     ...Object.entries(theme.spacing as Record<string, string>).map(
       ([k, v]) => [`spacing.${k}`, v] as [string, string],
     ),
@@ -122,10 +140,13 @@ describe("the convention is documented where UI authors will see it", () => {
   });
 
   it("the fluid scale lives in the config, not in globals.css", () => {
+    // (The type steps are tokens since LNF.08, but their values are still set
+    // from the config's base layer — never from globals.css.)
     // agents/build-init.py overwrites app/globals.css for every generated app.
     // A scale defined there would vanish from every product built after this.
     const globals = readFileSync(resolve(ROOT, "app/globals.css"), "utf8");
     expect(globals).not.toContain("--fluid-");
+    expect(globals).not.toContain("--text-fluid-");
     expect(readFileSync(resolve(ROOT, "tailwind.config.ts"), "utf8")).toContain("function fluid(");
   });
 });

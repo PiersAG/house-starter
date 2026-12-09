@@ -22,3 +22,7 @@ accepted it.
 - 2026-11-02 — /account gains the "Your data: download it or delete your
   account" link under its heading (app-business-core issue 722, Dispatch AE).
   An intended layout change: the 320px picture differs by that one line.
+- 2026-12-09 — every page renders in the theme's fonts (app-business-core
+  issue 454, LNF.08): the template's neutral theme now loads Public Sans from
+  the app itself instead of the system font. An intended change to every
+  picture: same layout, different letter shapes and widths.
