@@ -39,6 +39,10 @@ Produced from config/personal-data.ts. The retention job (lib/privacy/retention-
 - tenantMeta (Your own data): While your account is open. On account deletion: the account's own database is wiped and removed.
 - settingValues (Your own data): While your account is open. On account deletion: the account's own database is wiped and removed.
 - recordEvents (Your own data): While your account is open. On account deletion: the account's own database is wiped and removed.
+- paymentRequests (Your own data): While your account is open. On account deletion: the account's own database is wiped and removed.
+- paymentAccounts (Payment service records): While your account is open. On account deletion: deleted.
+- paymentLinks (Payment service records): While your account is open. On account deletion: deleted.
+- paymentEvents (Payment service records): 90 days. Rows older than 90 days are deleted. On account deletion: nothing to erase.
 
 ## Account deletion
 

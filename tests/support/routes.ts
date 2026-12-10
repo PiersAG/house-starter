@@ -39,6 +39,9 @@ export const PAGE_ROUTES: Record<string, PageRoute> = {
       "screen is checked with axe, signed out, by tests/e2e/safety-net.spec.ts.",
   },
   "/dashboard": { visit: "/dashboard", signedOut: false },
+  // Behind the `payments` capability (issue 401): with it off, as in the template, the
+  // visit meets the 404 page, which is checked like any other.
+  "/dashboard/payments": { visit: "/dashboard/payments", signedOut: false },
   "/dashboard/settings": { visit: "/dashboard/settings", signedOut: false },
   "/legal/dpa": { visit: "/legal/dpa", signedOut: true },
   "/legal/service-agreement": { visit: "/legal/service-agreement", signedOut: true },

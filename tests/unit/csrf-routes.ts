@@ -9,6 +9,7 @@ export const EXEMPT: Record<string, string> = {
   "app/api/billing/webhook/route.ts": "Stripe's servers call it, not a browser; every event's signature is checked against the webhook secret.",
   "app/api/email/events/route.ts": "The email provider's servers call it, not a browser; every report's signature is checked against EMAIL_EVENTS_SECRET.",
   "app/api/csp-report/route.ts": "Browsers send violation reports without cookies; it changes nothing and always answers 204.",
+  "app/api/payments/webhook/route.ts": "Stripe's servers call it, not a browser; every Connect notice's signature is checked against the Connect webhook secret (issue 401).",
 };
 
 /**

@@ -65,6 +65,10 @@ const NOT_A_RECORD_ID: Record<string, string> = {
   "app/api/auth/[...nextauth]/route.ts": "[...nextauth] is the sign-in library's own action name (signin, callback, csrf), not a record.",
   "app/api/tenant/route.ts":
     "takes no id: the `id` in its file is a field of its answer (TenantResponse), and the workspace comes from the session (getTenantDb).",
+  "app/api/payments/requests/[id]/link/route.ts":
+    "[id] is a payment request in the caller's own workspace database, opened by getTenantDb() from the session (issue 401): another workspace's request is not in that database at all, and a request belongs to the business, not to one user of it.",
+  "app/api/payments/pay/[token]/route.ts":
+    "token is a payment link's secret, looked up by its hash in payment_links, which names the workspace and the request (lib/payments/links.ts); the caller chooses neither (issue 401).",
   "app/reset-password/page.tsx":
     "token is a single-use secret from a reset link, looked up by its hash and bound to its account (lib/password-reset.ts), not a record id chosen by the caller.",
 };

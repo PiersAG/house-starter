@@ -144,6 +144,16 @@ export const ROUTE_EXCLUSIONS: { prefix: string; reason: string }[] = [
     reason: "Stripe-signed; unreachable from a browser session",
   },
   {
+    prefix: "/api/payments/webhook",
+    reason:
+      "Stripe-signed Connect notices (STRIPE_CONNECT_WEBHOOK_SECRET), unreachable from a browser session; the workspace comes from the notice's account, never the caller (issue 401)",
+  },
+  {
+    prefix: "/api/payments/pay",
+    reason:
+      "a client's payment link, reached without a session by an unguessable token; only the token's hash is stored, and the token alone finds the workspace and the request (issue 401)",
+  },
+  {
     prefix: "/api/health",
     reason: "deliberately unauthenticated liveness probe, holds no tenant data",
   },
@@ -216,6 +226,14 @@ export const ROUTE_EXCLUSIONS: { prefix: string; reason: string }[] = [
  * tests/unit/isolation-route-coverage.test.ts.
  */
 export const WRITABLE_ROUTE_EXEMPTIONS: { path: string; reason: string }[] = [
+  {
+    path: "/api/payments/webhook",
+    reason:
+      "Stripe's servers post Connect notices here without a session. It reads no session, refuses " +
+      "any notice not signed with STRIPE_CONNECT_WEBHOOK_SECRET, and finds the workspace from the " +
+      "notice's connected account in the catalog, never from the caller, so a signed-in tenant-A " +
+      "caller has no other tenant's data to reach through it (issue 401).",
+  },
   {
     path: "/api/email/events",
     reason:
