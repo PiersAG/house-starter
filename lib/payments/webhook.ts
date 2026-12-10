@@ -11,6 +11,11 @@
 // deliveries of one notice apply once; a failure releases the claim so Stripe's retry
 // runs it again. A notice for an account this app did not make, or whose metadata names
 // another workspace than the account's own, changes nothing and is reported.
+//
+// A payment that is not the request's own is never recorded over it (#401 review): a
+// checkout notice from a page other than the request's current one, a second payment of a
+// request already paid, or a repeating payment from another subscription than the
+// request's changes nothing and is reported (rule 20), so the owner sees it and can refund.
 
 import "server-only";
 
@@ -77,6 +82,10 @@ const idOf = (v: unknown): string | null =>
 const metaOf = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" ? (v as Record<string, unknown>) : {};
 
+/** Both known and different: a payment that is not the one already recorded. */
+const otherPayment = (recorded: string | null, notice: string | null): boolean =>
+  recorded !== null && notice !== null && recorded !== notice;
+
 const HANDLED = new Set(["account.updated", "checkout.session.completed", "invoice.paid"]);
 
 export async function handleConnectEvent(d: ConnectDeps, event: ConnectEvent): Promise<Outcome> {
@@ -131,13 +140,24 @@ async function apply(d: ConnectDeps, event: ConnectEvent): Promise<Outcome> {
 
   if (event.type === "checkout.session.completed") {
     if (obj.payment_status !== "paid") return "ignored"; // e.g. a Direct Debit still clearing
+    if (str(obj.id) !== req.checkoutSessionId) {
+      await d.report("a Connect payment from a payment page that is not its request's current one", { event: event.id, type: event.type, request: req.id });
+      return "ignored";
+    }
     const subscriptionId = idOf(obj.subscription);
     const invoiceId = idOf(obj.invoice);
     let paymentIntentId = idOf(obj.payment_intent);
     if (!paymentIntentId && invoiceId) paymentIntentId = await d.stripe.invoicePaymentIntent(accountId, invoiceId);
     const breakdown = paymentIntentId ? await d.stripe.paymentBreakdown(accountId, paymentIntentId) : null;
     const s = { paymentIntentId, subscriptionId, invoiceId, breakdown, paidAt };
-    if (!(await settleRequest(tenant, req.id, s))) await completeSettlement(tenant, req.id, s);
+    if (await settleRequest(tenant, req.id, s)) return "applied";
+    // Already paid — by this same payment's invoice notice, or by another payment.
+    const paid = (await getRequest(tenant, req.id))!;
+    if (otherPayment(paid.paymentIntentId, paymentIntentId) || otherPayment(paid.stripeSubscriptionId, subscriptionId)) {
+      await d.report("a second Connect payment for a request already paid", { event: event.id, type: event.type, request: req.id });
+      return "ignored";
+    }
+    await completeSettlement(tenant, req.id, s);
     return "applied";
   }
 
@@ -149,6 +169,10 @@ async function apply(d: ConnectDeps, event: ConnectEvent): Promise<Outcome> {
   const breakdown = paymentIntentId ? await d.stripe.paymentBreakdown(accountId, paymentIntentId) : null;
   const subscriptionId = idOf(metaOf(metaOf(obj.parent).subscription_details).subscription);
   const s = { paymentIntentId, subscriptionId, invoiceId, breakdown, paidAt };
+  if (req.status === "paid" && otherPayment(req.stripeSubscriptionId, subscriptionId)) {
+    await d.report("a Connect repeating payment from another subscription than its request's", { event: event.id, type: event.type, request: req.id });
+    return "ignored";
+  }
   if (req.status === "due") {
     if (!(await settleRequest(tenant, req.id, s))) await completeSettlement(tenant, req.id, s);
     return "applied";

@@ -3,14 +3,21 @@
 // Matt Murphy #235: "issue a restricted key limited to what billing needs").
 //
 // A Stripe SECRET key (sk_…) can do everything on the account: move money,
-// refund, read every customer. The app needs two calls. So production runs on a
-// RESTRICTED key (rk_…) created in the app's own Stripe account with exactly the
-// permissions below and nothing else (docs/per-app-stripe-account.md, step 4).
+// refund, read every customer. The app needs a short list of calls. So production
+// runs on a RESTRICTED key (rk_…) created in the app's own Stripe account with
+// exactly the permissions below and nothing else (docs/per-app-stripe-account.md,
+// step 4).
 //
 // The list is held to the code by tests/unit/stripe-permissions.test.ts: every
 // Stripe call in app/ and lib/ must appear here, and every row here must be in
 // the doc's permission table. Adding a Stripe call without its permission fails
 // the build — in production the restricted key would refuse it.
+//
+// Client payments (PiersAG/app-business-core#401) add the Connect calls: making
+// each owner's Standard account and its sign-up link, reading it back, and — on the
+// owner's connected account — the request's product and price, its payment page
+// and the payment's fee. Those run with the Stripe-Account header on the owner's
+// account; the restricted key needs the same permissions for connected accounts.
 //
 // Signature checks on incoming webhooks (webhooks.constructEvent) are done
 // locally with the endpoint's signing secret and need no key permission.
@@ -34,7 +41,7 @@ export const STRIPE_PERMISSIONS: readonly StripePermission[] = [
     call: "create",
     permission: "Checkout Sessions",
     access: "Write",
-    why: "Start a subscription (app/api/billing/checkout/route.ts).",
+    why: "Start a subscription (app/api/billing/checkout/route.ts), and open a client's payment page on the owner's connected account (lib/payments/stripe-calls.ts).",
   },
   {
     resource: "billingPortal.sessions",
@@ -42,6 +49,55 @@ export const STRIPE_PERMISSIONS: readonly StripePermission[] = [
     permission: "Customer portal",
     access: "Write",
     why: "Let a customer update their card or cancel (app/api/billing/portal/route.ts, lib/billing/gate.ts).",
+  },
+  {
+    resource: "accounts",
+    call: "create",
+    permission: "Accounts",
+    access: "Write",
+    why: "Make an owner's Connect Standard payout account (lib/payments/stripe-calls.ts, #401).",
+  },
+  {
+    resource: "accounts",
+    call: "retrieve",
+    permission: "Accounts",
+    access: "Write",
+    why: "Read the owner's payout account back after Stripe's sign-up (lib/payments/stripe-calls.ts, #401); Write includes Read.",
+  },
+  {
+    resource: "accountLinks",
+    call: "create",
+    permission: "Accounts",
+    access: "Write",
+    why: "Make the owner's link to Stripe's hosted sign-up page (lib/payments/stripe-calls.ts, #401).",
+  },
+  {
+    resource: "products",
+    call: "create",
+    permission: "Products",
+    access: "Write",
+    why: "Give each payment request its own product on the owner's connected account (lib/payments/stripe-calls.ts, #401).",
+  },
+  {
+    resource: "prices",
+    call: "create",
+    permission: "Prices",
+    access: "Write",
+    why: "Give each payment request its own price, so checkout never takes a raw amount (lib/payments/stripe-calls.ts, #401).",
+  },
+  {
+    resource: "paymentIntents",
+    call: "retrieve",
+    permission: "PaymentIntents",
+    access: "Read",
+    why: "Read a client's payment and its balance transaction for Stripe's fee (lib/payments/stripe-calls.ts, #401).",
+  },
+  {
+    resource: "invoices",
+    call: "retrieve",
+    permission: "Invoices",
+    access: "Read",
+    why: "Find the payment behind a repeating payment's invoice (lib/payments/stripe-calls.ts, #401).",
   },
 ];
 

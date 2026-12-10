@@ -92,6 +92,10 @@ export const paymentRequests = sqliteTable("payment_requests", {
   stripeProductId: text("stripe_product_id"),
   stripePriceId: text("stripe_price_id"),
   checkoutSessionId: text("checkout_session_id"),
+  /** The current payment page's address and when Stripe closes it: a client who opens the
+   *  link again is sent to this same page while it is open, never to a second one. */
+  checkoutUrl: text("checkout_url"),
+  checkoutExpiresAt: integer("checkout_expires_at", { mode: "timestamp" }),
   stripeSubscriptionId: text("stripe_subscription_id"),
   stripeInvoiceId: text("stripe_invoice_id"),
   paymentIntentId: text("payment_intent_id"),

@@ -67,3 +67,23 @@ In the app's own Stripe account (test mode first):
 - Tests: `tests/unit/payments-*.test.ts` (a simulated Stripe, both switch states) and
   `tests/integration/client-payments.test.ts` (real Stripe test mode, run by CI when
   started with `client_payments_proof`).
+
+## The proof on real Stripe
+
+The unit tests use a simulated Stripe. The real check runs the app's own Stripe calls
+against Stripe's test mode, on the template's `main`:
+
+1. On the Stripe test account behind the template's test key, Connect is on and one
+   connected Standard account has finished Stripe's test sign-up (payments and payouts
+   both enabled). That account is the proof's test owner.
+2. CI is started by hand with `client_payments_proof` set to true. Its step
+   "Client payments proof" runs `tests/integration/client-payments.test.ts`, which
+   makes and deletes a Standard account with its sign-up link, then on the test owner
+   raises a payment request, opens its one-off and repeating payment pages, takes a
+   test card payment on the owner's account and settles the request with Stripe's
+   real fee.
+3. The step's log ends with `client payments proof: passed`. Started without the real
+   test key, or with no signed-up test owner, it fails; it never skips.
+
+On a pull request, or a push, the proof is not run (its suite is skipped), because a
+pull request's run has neither Connect nor a signed-up owner.

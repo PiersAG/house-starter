@@ -21,7 +21,7 @@ import {
   getRequest,
   markLinkIssued,
   removeUnpricedRequest,
-  setCheckoutSession,
+  recordCheckoutPage,
   setRequestPrice,
 } from "@/lib/payments/requests";
 
@@ -187,9 +187,23 @@ export type PayOutcome =
   | { kind: "not_found" };
 
 /**
+ * Stripe's clock and ours may differ a little: a page is reused until this long after the
+ * closing time Stripe gave, so a second page is never made while the first could still
+ * take a payment.
+ */
+export const PAGE_CLOSE_SLACK_MS = 5 * 60_000;
+
+/**
  * A client follows a payment link: the token alone finds the workspace and the request.
  * A due request opens Stripe's hosted payment page on the owner's account (SAQ-A: card
  * details never touch this app).
+ *
+ * ONE PAYMENT PAGE AT A TIME (#401 review): a request has at most one page that can take a
+ * payment. Opening the link again (two tabs, a refresh, a retry) sends the client to the
+ * page already made, while Stripe still has it open; a new page is made only once Stripe has
+ * closed the old one, so the old one can no longer be paid. Two openings at the same moment
+ * both make a page, but only one is recorded (recordCheckoutPage) and both are sent to it;
+ * the other page's address is never handed out, so nobody can pay it, and Stripe closes it.
  */
 export async function openPayLink(d: {
   catalog: AppDatabase;
@@ -199,6 +213,8 @@ export async function openPayLink(d: {
   token: string;
   origin: string;
   appId: string;
+  /** The time now (tests set it). */
+  now?: () => Date;
 }): Promise<PayOutcome> {
   const link = await resolveLink(d.catalog, d.token);
   if (!link) return { kind: "not_found" };
@@ -208,6 +224,13 @@ export async function openPayLink(d: {
   if (req.status === "paid") return { kind: "paid" };
   const account = await getPaymentAccount(d.catalog, link.tenantId);
   if (!account || connectState(account) !== "active" || !req.stripePriceId) return { kind: "unavailable" };
+  const now = (d.now ?? (() => new Date()))().getTime();
+  const open = (r: typeof req): string | null =>
+    r.checkoutSessionId && r.checkoutUrl && r.checkoutExpiresAt && now < r.checkoutExpiresAt.getTime() + PAGE_CLOSE_SLACK_MS
+      ? r.checkoutUrl
+      : null;
+  const current = open(req);
+  if (current) return { kind: "checkout", url: current };
   const back = `${d.origin}/api/payments/pay/${d.token}`;
   const session = await d.stripe.createCheckout(account.stripeAccountId, {
     priceId: req.stripePriceId,
@@ -218,6 +241,12 @@ export async function openPayLink(d: {
     metadata: { app_id: d.appId, tenant_id: link.tenantId, request_id: req.id },
     customerEmail: req.clientEmail,
   });
-  await setCheckoutSession(tenant, req.id, session.id);
-  return { kind: "checkout", url: session.url };
+  if (await recordCheckoutPage(tenant, req.id, req.checkoutSessionId, session)) return { kind: "checkout", url: session.url };
+  // Another opening of the link recorded its page first, or the request was paid meanwhile.
+  const latest = await getRequest(tenant, req.id);
+  if (!latest) return { kind: "not_found" };
+  if (latest.status === "paid") return { kind: "paid" };
+  const winner = open(latest);
+  if (winner) return { kind: "checkout", url: winner };
+  throw new Error("lib/payments/service.ts: the request's payment page changed while this one was made, and it has none open.");
 }

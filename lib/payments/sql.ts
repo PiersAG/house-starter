@@ -56,6 +56,8 @@ CREATE TABLE IF NOT EXISTS payment_requests (
   stripe_product_id TEXT,
   stripe_price_id TEXT,
   checkout_session_id TEXT,
+  checkout_url TEXT,
+  checkout_expires_at INTEGER,
   stripe_subscription_id TEXT,
   stripe_invoice_id TEXT,
   payment_intent_id TEXT,

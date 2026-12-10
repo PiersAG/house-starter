@@ -11,7 +11,9 @@
 //
 // house-starter default posture:
 //   • payments OFF — CLIENT PAYMENTS (client-pay checkout, payment requests,
-//     payments-due board). NOT BUILT in this repo or in any app yet. Its
+//     payments-due board). BUILT (lib/payments/, app-business-core #401) and off
+//     in the template; an app's brief or archetype switches it on. Before that
+//     an app also needs its Connect webhook secret (docs/client-payments.md). Its
 //     settings are declared (lib/settings/billing.settings.ts) so the manifest
 //     shows what the capability will expose, but they stay hidden until it
 //     exists. Do NOT conflate this with subscription_billing: the owner→factory
@@ -22,7 +24,7 @@
 //     in app-business-core): owner↔client conversations reached by clients through a
 //     private link, and the one notice policy. See docs/comms.md.
 //
-// payments and booking are also NOT BUILT — see `builtCapabilities` below, which
+// booking is also NOT BUILT — see `builtCapabilities` below, which
 // is the machine-readable form of the "not built" notes above and is what stops
 // the control centre offering a switch that leads nowhere.
 //
@@ -34,7 +36,7 @@ import { isKernelFlag, isKernelEnabled } from "@/config/kernel";
 export type CapabilityFlag = "payments" | "booking" | "comms";
 
 export const enabledCapabilities: Record<CapabilityFlag, boolean> = {
-  // OFF: no client-payments feature exists in this repo (or in K9Coach) yet.
+  // OFF in the template: built (#401), switched on per app.
   payments: false,
   booking: false,
   comms: false,
@@ -71,8 +73,8 @@ export const enabledCapabilities: Record<CapabilityFlag, boolean> = {
  * and by the admission test), not how a flag RESOLVES at runtime.
  */
 export const builtCapabilities: Record<CapabilityFlag, boolean> = {
-  // Client-pay checkout, payment requests, payments-due board. Not built.
-  payments: false,
+  // Client-pay checkout, payment requests, payments-due board. Built (#401).
+  payments: true,
   // Calendar, availability model, booking records. Not built (spec drafted).
   booking: false,
   // Conversations, clients' private links and the notice policy (#402). Built; off by default.
