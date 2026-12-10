@@ -24,6 +24,7 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import { test, expect, settle } from "./fixture";
 import { FORMS, type FormEntry } from "../support/forms";
+import { isCapabilityEnabled } from "@/lib/capabilities/flags";
 import { visitedRoutes } from "../support/routes";
 import { expectNoCrashScreen, signUp, uniqueEmail, watchForFailures } from "../support/browser";
 
@@ -88,7 +89,11 @@ async function expectStillStanding(page: Page, watch: ReturnType<typeof watchFor
   expect(await page.evaluate(() => (window as { __injected?: number }).__injected ?? 0), `${context}: injected script ran`).toBe(0);
 }
 
-for (const [id, entry] of Object.entries(FORMS).filter(([, e]) => e.typed)) {
+// A capability's form exists only while the capability is on (issue 401): with it off its
+// page answers 404, so there is nothing to type into.
+const present = (e: FormEntry) => !e.requiresFlag || isCapabilityEnabled(e.requiresFlag);
+
+for (const [id, entry] of Object.entries(FORMS).filter(([, e]) => e.typed && present(e))) {
   for (const payload of PAYLOADS) {
     test(`${id}: ${payload.name} in every field`, async ({ page }, testInfo) => {
       const watch = watchForFailures(page);
@@ -110,7 +115,7 @@ for (const [id, entry] of Object.entries(FORMS).filter(([, e]) => e.typed)) {
   }
 }
 
-for (const [id, entry] of Object.entries(FORMS)) {
+for (const [id, entry] of Object.entries(FORMS).filter(([, e]) => present(e))) {
   test(`${id}: submit pressed 47 times`, async ({ page }, testInfo) => {
     const watch = watchForFailures(page);
     const submit = await reachForm(page, entry, testInfo);

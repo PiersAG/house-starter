@@ -34,6 +34,7 @@
 
 import { test, expect, type Page } from "@playwright/test";
 import { visitedRoutes } from "../support/routes";
+import { isCapabilityEnabled } from "@/lib/capabilities/flags";
 import { ownAddress, signUp, uniqueEmail, watchForFailures } from "../support/browser";
 import { axeViolations, keyboardWalk, structureProblems, unnamedInAccessibilityTree } from "./checks";
 
@@ -57,6 +58,18 @@ async function auditPage(page: Page, path: string, opts: { keyboard: boolean }) 
 }
 
 for (const [route, spec] of visitedRoutes()) {
+  // A switched-off capability's page is absent (issue 401; capability-model-spec R2): the
+  // edge answers 404 with no page, so there is nothing to audit — check it is absent.
+  if (spec.requiresFlag && !isCapabilityEnabled(spec.requiresFlag)) {
+    test(`signed in: ${route} is absent while ${spec.requiresFlag} is off`, async ({ page }, testInfo) => {
+      await ownAddress(page, testInfo);
+      await signUp(page, { email: uniqueEmail(testInfo, "a11y"), name: "Accessibility Check" });
+      const res = await page.goto(spec.visit);
+      expect(res?.status(), `${route} answered`).toBe(404);
+    });
+    continue;
+  }
+
   test(`signed in: ${route}`, async ({ page, isMobile }, testInfo) => {
     await ownAddress(page, testInfo);
     await signUp(page, { email: uniqueEmail(testInfo, "a11y"), name: "Accessibility Check" });

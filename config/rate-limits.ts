@@ -73,6 +73,17 @@ export const ROUTE_LIMITS = {
     public: false,
   },
   "billing.webhook": { perClient: { limit: 600, windowSeconds: 60 }, public: true },
+  // Client payments (app-business-core #401). The owner's writes (connect, raise a
+  // request, make a link) each call Stripe; a client's payment link is public — it opens
+  // a Stripe payment page — so it gets a modest per-address ceiling; the Connect webhook
+  // is signed by Stripe, like the billing one.
+  "payments.write": {
+    perClient: { limit: 20, windowSeconds: 60 },
+    perAccount: { limit: 20, windowSeconds: 60 },
+    public: false,
+  },
+  "payments.pay": { perClient: { limit: 20, windowSeconds: 60 }, public: true },
+  "payments.webhook": { perClient: { limit: 600, windowSeconds: 60 }, public: true },
   // Settings and tenant reads/writes.
   "settings.read": {
     perClient: { limit: 120, windowSeconds: 60 },

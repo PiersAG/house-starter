@@ -1,0 +1,72 @@
+// The personal-data map's entries for client payments (app-business-core #401), spread
+// into PERSONAL_DATA_MAP (config/personal-data.ts) and held by the same tests
+// (tests/unit/personal-data-map.test.ts): every table and identifying column covered,
+// and the legal documents rendered from them.
+
+import type { DataMapEntry } from "@/config/personal-data-types";
+
+export const PAYMENTS_DATA_MAP: Record<string, DataMapEntry> = {
+  paymentRequests: {
+    plane: "tenant",
+    personal: ["clientName", "clientEmail", "description", "amount", "currency", "recurringInterval", "linkedRef", "status", "paidAt", "fee", "net", "linkIssuedAt", "createdAt"],
+    linkedBy: null,
+    category: "Your own data",
+    holds: "the payment requests you raise: each client's name and email, what it is for, the amount, and whether and when it was paid, with Stripe's fee",
+    purpose: "To ask your clients for payment and show you who has paid.",
+    lawfulBasis: "contract",
+    processors: ["vercel", "turso", "stripe"],
+    retention: "While your account is open.",
+    onErasure: { rule: "tenant_database" },
+    notPersonal: {
+      id: "A random id for the request, not for a person.",
+      repeatOf: "The random id of the first request, for a repeating payment.",
+      stripeProductId: "Stripe's id for the request's product, on your own Stripe account.",
+      stripePriceId: "Stripe's id for the request's price, on your own Stripe account.",
+      checkoutSessionId: "Stripe's id for a payment page.",
+      stripeSubscriptionId: "Stripe's id for a repeating payment, on your own Stripe account.",
+      stripeInvoiceId: "Stripe's id for one repeating payment.",
+      paymentIntentId: "Stripe's id for one payment.",
+    },
+  },
+  paymentAccounts: {
+    plane: "catalog",
+    personal: ["tenantId", "stripeAccountId", "chargesEnabled", "payoutsEnabled", "detailsSubmitted", "disabledReason"],
+    linkedBy: "tenantId",
+    linkKind: "tenantId",
+    category: "Payment service records",
+    holds: "which Stripe account is yours for taking your clients' payments, and whether Stripe has switched its payments and payouts on",
+    purpose: "To send your clients' payments to your own Stripe account.",
+    lawfulBasis: "contract",
+    processors: ["vercel", "turso", "stripe"],
+    retention: "While your account is open.",
+    onErasure: { rule: "delete" },
+  },
+  paymentLinks: {
+    plane: "catalog",
+    personal: ["tenantId", "requestId"],
+    linkedBy: "tenantId",
+    linkKind: "tenantId",
+    category: "Payment service records",
+    holds: "a scrambled copy of each payment link you made, with the request it opens",
+    purpose: "To open the right payment request when your client follows your link.",
+    lawfulBasis: "contract",
+    processors: ["vercel", "turso"],
+    retention: "While your account is open.",
+    onErasure: { rule: "delete" },
+  },
+  paymentEvents: {
+    plane: "catalog",
+    personal: [],
+    linkedBy: null,
+    category: "Payment service records",
+    holds: "no personal data: ids of payment notices",
+    purpose: "To process each notice from Stripe about your clients' payments exactly once.",
+    lawfulBasis: "contract",
+    processors: ["vercel", "turso"],
+    retention: "90 days.",
+    ageLimitDays: 90,
+    ageColumn: "claimedAt",
+    onErasure: { rule: "none" },
+    notPersonal: { id: "Stripe's id for the notice, not for a person." },
+  },
+};

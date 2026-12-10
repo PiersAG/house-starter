@@ -372,4 +372,46 @@ export const SCHEMA_CHANGES: SchemaChange[] = [
     reverse:
       "DROP INDEX IF EXISTS billable_events_user_action_idx;\nDROP TABLE IF EXISTS billable_events;",
   },
+  {
+    id: "0006-client-payments-catalog",
+    date: "2026-12-10",
+    plane: "catalog",
+    kind: "expand",
+    summary:
+      "Client payments (issue 401): each workspace's connected Stripe account, the hashes of clients' payment links, and the Connect notices' idempotency ledger (lib/payments/).",
+    adds: [
+      "index:payment_accounts_stripe_account_idx", "index:payment_links_request_idx",
+      "payment_accounts", "payment_accounts.charges_enabled", "payment_accounts.created_at",
+      "payment_accounts.details_submitted", "payment_accounts.disabled_reason",
+      "payment_accounts.payouts_enabled", "payment_accounts.stripe_account_id",
+      "payment_accounts.tenant_id", "payment_accounts.updated_at", "payment_events",
+      "payment_events.claimed_at", "payment_events.id", "payment_events.status", "payment_links",
+      "payment_links.created_at", "payment_links.request_id", "payment_links.tenant_id",
+      "payment_links.token_hash",
+    ],
+    reverse:
+      "DROP INDEX IF EXISTS payment_accounts_stripe_account_idx;\nDROP INDEX IF EXISTS payment_links_request_idx;\nDROP TABLE IF EXISTS payment_accounts;\nDROP TABLE IF EXISTS payment_events;\nDROP TABLE IF EXISTS payment_links;",
+  },
+  {
+    id: "0007-client-payments-requests",
+    date: "2026-12-10",
+    plane: "tenant",
+    kind: "expand",
+    summary:
+      "Client payments (issue 401): the payment requests on the owner's payments-due board, in the owner's own database (lib/payments/requests.ts).",
+    adds: [
+      "index:payment_requests_status_idx", "payment_requests", "payment_requests.amount",
+      "payment_requests.checkout_session_id", "payment_requests.client_email",
+      "payment_requests.client_name", "payment_requests.created_at", "payment_requests.currency",
+      "payment_requests.description", "payment_requests.fee", "payment_requests.id",
+      "payment_requests.link_issued_at", "payment_requests.linked_ref", "payment_requests.net",
+      "payment_requests.paid_at", "payment_requests.payment_intent_id",
+      "payment_requests.recurring_interval", "payment_requests.repeat_of",
+      "payment_requests.status", "payment_requests.stripe_invoice_id",
+      "payment_requests.stripe_price_id", "payment_requests.stripe_product_id",
+      "payment_requests.stripe_subscription_id", "payment_requests.updated_at",
+    ],
+    reverse:
+      "DROP INDEX IF EXISTS payment_requests_status_idx;\nDROP TABLE IF EXISTS payment_requests;",
+  },
 ];

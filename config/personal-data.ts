@@ -21,6 +21,7 @@
 
 import type { SubprocessorId } from "@/config/subprocessors";
 import type { DataMapEntry } from "@/config/personal-data-types";
+import { PAYMENTS_DATA_MAP } from "@/config/personal-data-payments";
 
 export * from "@/config/personal-data-types";
 export { OUTSIDE_LOCATIONS } from "@/config/outside-locations";
@@ -209,10 +210,7 @@ export const PERSONAL_DATA_MAP: Record<string, DataMapEntry> = {
     ageLimitDays: 30,
     ageColumn: "occurredAt",
     onErasure: { rule: "none" },
-    notPersonal: {
-      message:
-        "The error text. It is listed as personal because it can quote a request; it is never tied to an account, and it is deleted after 30 days.",
-    },
+    notPersonal: { message: "The error text. It is listed as personal because it can quote a request; it is never tied to an account, and it is deleted after 30 days." },
   },
   credentialEvents: {
     plane: "catalog",
@@ -420,6 +418,8 @@ export const PERSONAL_DATA_MAP: Record<string, DataMapEntry> = {
     retention: "While your account is open.",
     onErasure: { rule: "tenant_database" },
   },
+  // Client payments (app-business-core #401), when the `payments` capability is on.
+  ...PAYMENTS_DATA_MAP,
 };
 
 /** The account's grace period between asking to delete and the data being erased. */

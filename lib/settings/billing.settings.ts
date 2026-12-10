@@ -63,6 +63,20 @@ export const billingSettings: SettingDefinition[] = [
     requiresFlag: "payments",
   },
   {
+    // #401 (billing-gap-fill-spec W4.1): the AMBER line on the payments-due board — a
+    // request turns "due soon" this many days before billing.overdue_display_days.
+    key: "billing.due_soon_days",
+    capability: "billing",
+    functionalGroup: "Payments-due behaviour",
+    label: "Due-soon warning (days)",
+    description:
+      "How many days before an unpaid item becomes overdue the payments-due view marks it as due soon.",
+    valueType: "integer",
+    factoryDefault: 3,
+    bounds: { min: 0, max: 365 },
+    requiresFlag: "payments",
+  },
+  {
     key: "billing.payment_requests_enabled",
     capability: "billing",
     functionalGroup: "Payments-due behaviour",

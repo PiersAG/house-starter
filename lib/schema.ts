@@ -15,13 +15,14 @@
 //     password_reset_tokens, access_grants, setting_definitions,
 //     setting_values, error_events, log_events, audit_events,
 //     tenant_access_events, user_mfa_totp, user_mfa_recovery_codes,
-//     retained_records, erasures.
+//     retained_records, erasures, payment_accounts, payment_links,
+//     payment_events.
 //     Everything needed to IDENTIFY and BILL a caller, and to route them to
 //     their tenant, BEFORE any tenant database is opened. Queried through
 //     `catalogDb` / `getCatalogDb()` in lib/catalog.ts.
 //
 //   TENANT / data plane — one database per tenant, URL held in `tenants`.
-//     tenant_meta, plus every app-data table the builder adds.
+//     tenant_meta, payment_requests, plus every app-data table the builder adds.
 //     Queried through `getDb(tenantId)` in lib/db.ts, with the tenant taken
 //     from the session (lib/tenant-context.ts) and never from the caller.
 //
@@ -858,3 +859,9 @@ export const emailEvents = sqliteTable("email_events", {
 });
 
 export type EmailEvent = typeof emailEvents.$inferSelect;
+
+
+// Client payments (app-business-core #401): payment_accounts, payment_links and
+// payment_events (catalog) and payment_requests (tenant). Declared beside the code that
+// uses them and re-exported here, so this module stays the one schema every table is read from.
+export * from "@/lib/payments/schema";

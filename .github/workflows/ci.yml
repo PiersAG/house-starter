@@ -9,9 +9,19 @@ on:
     branches: [main]
   pull_request:
     branches: ["**"]
+  # Started by hand (the landing engine's workflow_proof) for a proof that needs a
+  # real outside service and state a pull request's run does not have.
+  workflow_dispatch:
+    inputs:
+      client_payments_proof:
+        description: "Also run client payments against real Stripe test mode (app-business-core issue 401)"
+        type: boolean
+        default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  # A hand-started proof run has a group of its own, so it neither cancels nor is
+  # cancelled by the push run of the merge it proves.
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && 'proof-' || '' }}${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -197,10 +207,15 @@ jobs:
       # suite self-skips unless STRIPE_TEST_SECRET_KEY holds a real test-mode key
       # (the CI dummy is rejected), so this step is green with or without the
       # secret — and actually exercises the clock once the secret is provided.
+      #
+      # Client payments (app-business-core issue 401): tests/integration/client-payments.test.ts
+      # runs in the same step, with the same key, only when this run was started with
+      # client_payments_proof — then a missing key or a missing signed-up test owner fails.
       - name: Billing grace test-clock (real Stripe test key only; auto-skips without one)
         run: npm run test:integration
         env:
           STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+          CLIENT_PAYMENTS_PROOF: ${{ inputs.client_payments_proof && '1' || '' }}
 
       # E2E env (spec C4b, Deliverable D). CI-ONLY THROWAWAY VALUES — none of
       # these are real secrets and none reach any real system. The app fails

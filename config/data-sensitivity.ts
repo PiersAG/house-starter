@@ -13,6 +13,8 @@ export const ACTION_SENSITIVITY = {
   // Financial records: the billing portal and checkout (Matt Murphy #89's example).
   "billing.portal": "high",
   "billing.checkout": "high",
+  // Where an owner's client payments are paid out (app-business-core #401).
+  "payments.connect": "high",
   // How the account signs in.
   "account.change-password": "high",
   "account.sign-out-everywhere": "normal",

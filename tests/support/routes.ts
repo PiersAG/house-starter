@@ -18,6 +18,11 @@ export type PageRoute = {
   signedOut: boolean;
   /** Why the page is not visited, when it cannot be. */
   skip?: string;
+  /**
+   * The capability the page belongs to. While it is off the page is absent (the edge
+   * answers 404 with no page at all), so the suite checks that it is absent instead.
+   */
+  requiresFlag?: "payments" | "booking" | "comms";
 };
 
 // A shape-valid reset token (lib/validation/input.ts tokenField), so the page renders
@@ -39,6 +44,9 @@ export const PAGE_ROUTES: Record<string, PageRoute> = {
       "screen is checked with axe, signed out, by tests/e2e/safety-net.spec.ts.",
   },
   "/dashboard": { visit: "/dashboard", signedOut: false },
+  // Behind the `payments` capability (issue 401): audited while it is on; while it is
+  // off, as in the template, the suite checks the page is absent.
+  "/dashboard/payments": { visit: "/dashboard/payments", signedOut: false, requiresFlag: "payments" },
   "/dashboard/settings": { visit: "/dashboard/settings", signedOut: false },
   "/legal/dpa": { visit: "/legal/dpa", signedOut: true },
   "/legal/service-agreement": { visit: "/legal/service-agreement", signedOut: true },

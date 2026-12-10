@@ -55,6 +55,10 @@
       "readers": ["app/api/billing/webhook/route.ts"],
       "scrub": true
     },
+    "STRIPE_CONNECT_WEBHOOK_SECRET": {
+      "readers": ["app/api/payments/webhook/route.ts"],
+      "scrub": true
+    },
     "EMAIL_PROVIDER_API_KEY": {
       "readers": ["lib/email/provider.ts"],
       "scrub": true

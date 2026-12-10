@@ -18,6 +18,7 @@ import { relative } from "node:path";
 import { appDir, discoverAllRoutes, isWritable } from "../isolation/route-map";
 import { EXEMPT, PENDING } from "../unit/csrf-routes";
 import { BASE_URL, client, ensureAccount, signIn, writeHeaders } from "./session-helpers";
+import { isPathDisabledByCapability } from "@/lib/capabilities/routes";
 
 const ROOT = process.cwd(); // appDir() is <ROOT>/app
 const concrete = (path: string) => path.replace("[key]", "core.client_self_registration").replace(/\[\.\.\.[^\]]+\]/g, "probe").replace(/\[[^\]]+\]/g, "probe");
@@ -45,7 +46,10 @@ test.describe("request-verification tokens (#353)", () => {
       if (EXEMPT[f] || PENDING[f]) continue;
       for (const method of route.methods.filter((m) => ["POST", "PUT", "PATCH", "DELETE"].includes(m))) {
         const res = await a.fetch(concrete(route.path), { method, headers, data: {}, maxRedirects: 0 });
-        expect(res.status(), `${method} ${route.path}: ${(await res.text()).slice(0, 120)}`).toBe(403);
+        // A switched-off capability's endpoint is absent (issue 401; capability-model-spec R2):
+        // the edge answers 404 to everyone before anything runs, so it refuses this too.
+        const expected = isPathDisabledByCapability(route.path) ? 404 : 403;
+        expect(res.status(), `${method} ${route.path}: ${(await res.text()).slice(0, 120)}`).toBe(expected);
         checked.push(`${method} ${route.path}`);
       }
     }

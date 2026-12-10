@@ -18,11 +18,24 @@ export type FormEntry = {
   open?: RegExp;
   /** The form has fields a person types into (otherwise it is a button-only form). */
   typed: boolean;
+  /**
+   * The capability the form belongs to. While it is off the page answers 404 and there is
+   * no form to type into, so the suite runs the entry only with the capability on.
+   */
+  requiresFlag?: "payments" | "booking" | "comms";
 };
 
 const RESET_TOKEN = "browser-suite-sample-token-0000";
 
 export const FORMS: Record<string, FormEntry> = {
+  "payment-request": {
+    source: "app/dashboard/payments/PaymentsControls.tsx",
+    path: "/dashboard/payments",
+    signedIn: true,
+    submit: /raise payment request/i,
+    typed: true,
+    requiresFlag: "payments",
+  },
   signup: {
     source: "app/signup/SignupForm.tsx",
     path: "/signup",
