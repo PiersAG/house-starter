@@ -14,6 +14,7 @@ import {
   accountState,
   makeLink,
   openPayLink,
+  PAGE_CLOSE_SLACK_MS,
   PaymentsRefusal,
   raiseRequest,
   refreshAccount,
@@ -62,6 +63,13 @@ const INPUT = { clientName: "Sam O'Brien", clientEmail: "Sam@Example.com", descr
 
 async function raised(tenantId = "t_a", input = INPUT): Promise<string> {
   return raiseRequest({ ...base(tenantId), tenant: tenants[tenantId], currency: "GBP", input });
+}
+
+/** The owner makes a link and the client opens it: the request's current page id. */
+async function opened(id: string, tenantId = "t_a"): Promise<string> {
+  const token = (await makeLink({ ...base(tenantId), tenant: tenants[tenantId], requestId: id, enabled: true })).split("/").pop()!;
+  await openPayLink({ catalog, stripe, openTenant, paymentMethods: async () => ["card"], token, origin: ORIGIN, appId: APP });
+  return (await getRequest(tenants[tenantId], id))!.checkoutSessionId!;
 }
 
 function event(over: Partial<ConnectEvent> & { data: ConnectEvent["data"] }): ConnectEvent {
@@ -192,9 +200,10 @@ describe("payment links and the client's pay page (W3.2, W3.3)", () => {
     await saveAccountFlags(catalog, acct, { ...ACTIVE, chargesEnabled: false });
     expect(await pay(token)).toEqual({ kind: "unavailable" });
     await saveAccountFlags(catalog, acct, ACTIVE);
-    await handleConnectEvent(deps(), event({ account: acct, data: { object: { payment_status: "paid", payment_intent: "pi_1", metadata: { tenant_id: "t_a", request_id: id } } } }));
+    const cs = await opened(id);
+    await handleConnectEvent(deps(), event({ account: acct, data: { object: { id: cs, payment_status: "paid", payment_intent: "pi_1", metadata: { tenant_id: "t_a", request_id: id } } } }));
     expect(await pay(token)).toEqual({ kind: "paid" });
-    expect(stripe.named("createCheckout")).toHaveLength(0);
+    expect(stripe.named("createCheckout")).toHaveLength(1);
   });
 
   it("a link opens only its own workspace's request", async () => {
@@ -220,7 +229,7 @@ describe("Connect notices (W2.1, W3.2)", () => {
   it("checkout.session.completed settles the request once, with Stripe's gross, fee and net", async () => {
     const acct = await connected();
     const id = await raised();
-    const e = event({ account: acct, data: { object: { payment_status: "paid", payment_intent: "pi_9", metadata: { tenant_id: "t_a", request_id: id } } } });
+    const e = event({ account: acct, data: { object: { id: await opened(id), payment_status: "paid", payment_intent: "pi_9", metadata: { tenant_id: "t_a", request_id: id } } } });
     expect(await handleConnectEvent(deps(), e)).toBe("applied");
     expect(await handleConnectEvent(deps(), e)).toBe("duplicate");
     const r = (await getRequest(tenants.t_a, id))!;
@@ -240,7 +249,7 @@ describe("Connect notices (W2.1, W3.2)", () => {
   it("a failure releases the claim, so Stripe's retry applies it", async () => {
     const acct = await connected();
     const id = await raised();
-    const e = event({ account: acct, data: { object: { payment_status: "paid", payment_intent: "pi_9", metadata: { tenant_id: "t_a", request_id: id } } } });
+    const e = event({ account: acct, data: { object: { id: await opened(id), payment_status: "paid", payment_intent: "pi_9", metadata: { tenant_id: "t_a", request_id: id } } } });
     stripe.failNext = "paymentBreakdown";
     await expect(handleConnectEvent(deps(), e)).rejects.toThrow(/simulated/);
     expect(await catalog.select().from(paymentEvents).all()).toEqual([]);
@@ -273,7 +282,7 @@ describe("Connect notices (W2.1, W3.2)", () => {
     const acct = await connected();
     const id = await raised("t_a", { ...INPUT, interval: "week" });
     const sub = { subscription_details: { subscription: "sub_1", metadata: { tenant_id: "t_a", request_id: id } } };
-    await handleConnectEvent(deps(), event({ account: acct, data: { object: { payment_status: "paid", subscription: "sub_1", invoice: "in_1", metadata: { tenant_id: "t_a", request_id: id } } } }));
+    await handleConnectEvent(deps(), event({ account: acct, data: { object: { id: await opened(id), payment_status: "paid", subscription: "sub_1", invoice: "in_1", metadata: { tenant_id: "t_a", request_id: id } } } }));
     let r = (await getRequest(tenants.t_a, id))!;
     expect(r).toMatchObject({ status: "paid", stripeSubscriptionId: "sub_1", stripeInvoiceId: "in_1", paymentIntentId: "pi_invoice_1", fee: 58 });
     // The first invoice's own notice adds nothing.
@@ -294,10 +303,92 @@ describe("Connect notices (W2.1, W3.2)", () => {
     const acct = await connected();
     const id = await raised("t_a", { ...INPUT, interval: "month" });
     const sub = { subscription_details: { subscription: "sub_2", metadata: { tenant_id: "t_a", request_id: id } } };
+    const cs = await opened(id);
     await handleConnectEvent(deps(), event({ type: "invoice.paid", account: acct, data: { object: { id: "in_9", amount_paid: 2500, parent: sub } } }));
-    await handleConnectEvent(deps(), event({ account: acct, data: { object: { payment_status: "paid", subscription: "sub_2", invoice: "in_9", metadata: { tenant_id: "t_a", request_id: id } } } }));
+    await handleConnectEvent(deps(), event({ account: acct, data: { object: { id: cs, payment_status: "paid", subscription: "sub_2", invoice: "in_9", metadata: { tenant_id: "t_a", request_id: id } } } }));
     const rows = await listRequests(tenants.t_a);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ status: "paid", stripeSubscriptionId: "sub_2", stripeInvoiceId: "in_9" });
+  });
+});
+
+// The #401 review's two must-fix faults: a client could be given two payment pages for one
+// request and pay both, and a second payment was written over the first.
+describe("one payment page per request, and a second payment never hidden (#401 review)", () => {
+  const T0 = new Date("2026-12-10T12:00:00Z");
+  const payAt = (token: string, at: Date) =>
+    openPayLink({ catalog, stripe, openTenant, paymentMethods: async () => ["card"], token, origin: ORIGIN, appId: APP, now: () => at });
+  const tokenFor = async (id: string) =>
+    (await makeLink({ ...base(), tenant: tenants.t_a, requestId: id, enabled: true })).split("/").pop()!;
+
+  it("opening the link again (two tabs, a refresh, a new link) sends the client to the same page", async () => {
+    await connected();
+    const id = await raised();
+    const token = await tokenFor(id);
+    const first = await payAt(token, T0);
+    expect(await payAt(token, new Date(T0.getTime() + 60_000))).toEqual(first);
+    expect(await payAt(await tokenFor(id), new Date(T0.getTime() + 120_000))).toEqual(first);
+    expect(stripe.named("createCheckout")).toHaveLength(1);
+    expect((await getRequest(tenants.t_a, id))!).toMatchObject({ checkoutUrl: (first as { url: string }).url, checkoutExpiresAt: stripe.checkoutExpiresAt });
+  });
+
+  it("a new page is made only once Stripe has closed the old one, and a payment from the old one is reported, not recorded", async () => {
+    const acct = await connected();
+    const id = await raised();
+    const token = await tokenFor(id);
+    await payAt(token, T0);
+    const old = (await getRequest(tenants.t_a, id))!.checkoutSessionId!;
+    // Still within the clock slack after Stripe's closing time: the same page.
+    expect(await payAt(token, new Date(stripe.checkoutExpiresAt.getTime() + PAGE_CLOSE_SLACK_MS - 1000))).toMatchObject({ kind: "checkout" });
+    expect(stripe.named("createCheckout")).toHaveLength(1);
+    stripe.checkoutExpiresAt = new Date(stripe.checkoutExpiresAt.getTime() + 86_400_000);
+    const next = await payAt(token, new Date(T0.getTime() + 2 * 86_400_000 - 3_600_000));
+    expect(stripe.named("createCheckout")).toHaveLength(2);
+    const current = (await getRequest(tenants.t_a, id))!.checkoutSessionId!;
+    expect(current).not.toBe(old);
+    expect(next).toEqual({ kind: "checkout", url: `https://checkout.stripe.test/c/${current}` });
+    const fromOld = event({ account: acct, data: { object: { id: old, payment_status: "paid", payment_intent: "pi_old", metadata: { tenant_id: "t_a", request_id: id } } } });
+    expect(await handleConnectEvent(deps(), fromOld)).toBe("ignored");
+    expect((await getRequest(tenants.t_a, id))!).toMatchObject({ status: "due", paymentIntentId: null });
+    expect(reports).toEqual([expect.stringMatching(/not its request's current one/)]);
+  });
+
+  it("two openings at the same moment are both sent to the one page that was recorded", async () => {
+    await connected();
+    const id = await raised();
+    const token = await tokenFor(id);
+    let inner: Awaited<ReturnType<typeof payAt>> | null = null;
+    stripe.duringCheckout = async () => {
+      inner = await payAt(token, T0);
+    };
+    const outer = await payAt(token, T0);
+    expect(stripe.named("createCheckout")).toHaveLength(2);
+    const r = (await getRequest(tenants.t_a, id))!;
+    expect(inner).toEqual({ kind: "checkout", url: r.checkoutUrl });
+    expect(outer).toEqual(inner);
+  });
+
+  it("a second payment of a request already paid is reported and never written over the first", async () => {
+    const acct = await connected();
+    const id = await raised();
+    const cs = await opened(id);
+    const pay = (pi: string) => event({ account: acct, data: { object: { id: cs, payment_status: "paid", payment_intent: pi, metadata: { tenant_id: "t_a", request_id: id } } } });
+    expect(await handleConnectEvent(deps(), pay("pi_first"))).toBe("applied");
+    stripe.breakdown = { gross: 2500, fee: 99, net: 2401 };
+    expect(await handleConnectEvent(deps(), pay("pi_second"))).toBe("ignored");
+    expect((await getRequest(tenants.t_a, id))!).toMatchObject({ status: "paid", paymentIntentId: "pi_first", fee: 58, net: 2442 });
+    expect(reports).toEqual([expect.stringMatching(/second Connect payment/)]);
+  });
+
+  it("a repeating payment from another subscription than the request's is reported, not recorded", async () => {
+    const acct = await connected();
+    const id = await raised("t_a", { ...INPUT, interval: "week" });
+    const cs = await opened(id);
+    await handleConnectEvent(deps(), event({ account: acct, data: { object: { id: cs, payment_status: "paid", subscription: "sub_1", invoice: "in_1", metadata: { tenant_id: "t_a", request_id: id } } } }));
+    const other = { subscription_details: { subscription: "sub_other", metadata: { tenant_id: "t_a", request_id: id } } };
+    expect(await handleConnectEvent(deps(), event({ type: "invoice.paid", account: acct, data: { object: { id: "in_x", amount_paid: 2500, parent: other } } }))).toBe("ignored");
+    expect(await listRequests(tenants.t_a)).toHaveLength(1);
+    expect((await getRequest(tenants.t_a, id))!).toMatchObject({ stripeSubscriptionId: "sub_1", stripeInvoiceId: "in_1" });
+    expect(reports).toEqual([expect.stringMatching(/another subscription/)]);
   });
 });

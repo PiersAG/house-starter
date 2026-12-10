@@ -299,6 +299,8 @@ export const DATA_CLASSIFICATION: Record<string, Record<string, ColumnClass>> = 
     stripeProductId: internal,
     stripePriceId: internal,
     checkoutSessionId: internal,
+    checkoutUrl: internal,
+    checkoutExpiresAt: internal,
     stripeSubscriptionId: internal,
     stripeInvoiceId: internal,
     paymentIntentId: internal,

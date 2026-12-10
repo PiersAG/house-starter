@@ -78,7 +78,10 @@ export const stripeCalls: PaymentsStripe = {
     };
     const session = await getStripe().checkout.sessions.create(params, { stripeAccount: accountId });
     if (!session.url) throw new Error("lib/payments/stripe-calls.ts: Stripe returned a checkout session with no page address.");
-    return { id: session.id, url: session.url };
+    if (typeof session.expires_at !== "number") {
+      throw new Error("lib/payments/stripe-calls.ts: Stripe returned a checkout session with no closing time.");
+    }
+    return { id: session.id, url: session.url, expiresAt: new Date(session.expires_at * 1000) };
   },
 
   async paymentBreakdown(accountId, paymentIntentId) {

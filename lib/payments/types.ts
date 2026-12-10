@@ -25,6 +25,13 @@ export interface CheckoutInput {
   customerEmail: string | null;
 }
 
+/** A payment page Stripe made: its id, its address and when Stripe stops taking payment on it. */
+export interface CheckoutPage {
+  id: string;
+  url: string;
+  expiresAt: Date;
+}
+
 export interface PaymentsStripe {
   /** A new Connect Standard account for the owner, on this app's Stripe account. */
   createAccount(input: { email: string | null; metadata: { app_id: string; tenant_id: string } }): Promise<{ id: string }>;
@@ -37,8 +44,8 @@ export interface PaymentsStripe {
     accountId: string,
     input: { description: string; amount: number; currency: string; interval: RecurringInterval | null; metadata: { app_id: string; request_id: string } },
   ): Promise<{ productId: string; priceId: string }>;
-  /** Stripe's hosted payment page on the owner's account for that price. */
-  createCheckout(accountId: string, input: CheckoutInput): Promise<{ id: string; url: string }>;
+  /** Stripe's hosted payment page on the owner's account for that price, with when Stripe closes it. */
+  createCheckout(accountId: string, input: CheckoutInput): Promise<CheckoutPage>;
   /** Gross, Stripe's fee and net of a payment on the owner's account; null until Stripe has them. */
   paymentBreakdown(accountId: string, paymentIntentId: string): Promise<Breakdown | null>;
   /** The payment behind a paid invoice on the owner's account (a recurring request's later payments). */

@@ -5,7 +5,7 @@
 
 import "server-only";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { paymentRequests, type PaymentRequest } from "@/lib/schema";
 import type { AppDatabase } from "@/lib/users";
 import type { Breakdown } from "@/lib/payments/money";
@@ -69,12 +69,30 @@ export async function markLinkIssued(db: AppDatabase, id: string): Promise<void>
     .run();
 }
 
-export async function setCheckoutSession(db: AppDatabase, id: string, sessionId: string): Promise<void> {
-  await db
+/**
+ * Make `page` the request's current payment page, only if the page it replaces is still
+ * `previous` (null: none yet) and the request is still due. Returns false when another
+ * opening of the link got there first, or the request was paid meanwhile: the caller then
+ * hands out the page that won, and its own page's address is never given to anyone.
+ */
+export async function recordCheckoutPage(
+  db: AppDatabase,
+  id: string,
+  previous: string | null,
+  page: { id: string; url: string; expiresAt: Date },
+): Promise<boolean> {
+  const res = await db
     .update(paymentRequests)
-    .set({ checkoutSessionId: sessionId, updatedAt: sql`(unixepoch())` })
-    .where(eq(paymentRequests.id, id))
+    .set({ checkoutSessionId: page.id, checkoutUrl: page.url, checkoutExpiresAt: page.expiresAt, updatedAt: sql`(unixepoch())` })
+    .where(
+      and(
+        eq(paymentRequests.id, id),
+        eq(paymentRequests.status, "due"),
+        previous === null ? isNull(paymentRequests.checkoutSessionId) : eq(paymentRequests.checkoutSessionId, previous),
+      ),
+    )
     .run();
+  return res.rowsAffected > 0;
 }
 
 export interface Settlement {
@@ -104,15 +122,21 @@ export async function settleRequest(db: AppDatabase, id: string, s: Settlement):
   return res.rowsAffected > 0;
 }
 
-/** Fill in what a later notice adds to an already-paid request (its subscription, or its fee). */
+/**
+ * Fill in what a later notice adds to an already-paid request (its subscription, its first
+ * invoice, or its fee). Only empty fields are filled: what the first payment recorded is
+ * never written over, so a second payment can never hide the first (the notice handler
+ * reports a payment that is not the request's own before it gets here).
+ */
 export async function completeSettlement(db: AppDatabase, id: string, s: Partial<Settlement>): Promise<void> {
-  const set: Partial<typeof paymentRequests.$inferInsert> = {};
-  if (s.subscriptionId) set.stripeSubscriptionId = s.subscriptionId;
-  if (s.invoiceId) set.stripeInvoiceId = s.invoiceId;
-  if (s.paymentIntentId) set.paymentIntentId = s.paymentIntentId;
+  const fill = (col: AnyColumn, v: string | number) => sql`coalesce(${col}, ${v})`;
+  const set: Record<string, SQL> = {};
+  if (s.subscriptionId) set.stripeSubscriptionId = fill(paymentRequests.stripeSubscriptionId, s.subscriptionId);
+  if (s.invoiceId) set.stripeInvoiceId = fill(paymentRequests.stripeInvoiceId, s.invoiceId);
+  if (s.paymentIntentId) set.paymentIntentId = fill(paymentRequests.paymentIntentId, s.paymentIntentId);
   if (s.breakdown) {
-    set.fee = s.breakdown.fee;
-    set.net = s.breakdown.net;
+    set.fee = fill(paymentRequests.fee, s.breakdown.fee);
+    set.net = fill(paymentRequests.net, s.breakdown.net);
   }
   if (Object.keys(set).length === 0) return;
   await db.update(paymentRequests).set({ ...set, updatedAt: sql`(unixepoch())` }).where(eq(paymentRequests.id, id)).run();

@@ -418,4 +418,15 @@ export const SCHEMA_CHANGES: SchemaChange[] = [
   },
   // Messaging (issue 402): kept beside this list so the file stays under the line limit.
   ...COMMS_SCHEMA_CHANGES,
+  {
+    id: "0010-client-payments-one-page",
+    date: "2026-12-10",
+    plane: "tenant",
+    kind: "expand",
+    summary:
+      "Client payments (issue 401): each request keeps its current payment page's address and closing time, so opening the link again reuses that page and a client is never given two pages to pay (lib/payments/service.ts).",
+    adds: ["payment_requests.checkout_expires_at", "payment_requests.checkout_url"],
+    reverse:
+      "ALTER TABLE payment_requests DROP COLUMN checkout_expires_at;\nALTER TABLE payment_requests DROP COLUMN checkout_url;",
+  },
 ];

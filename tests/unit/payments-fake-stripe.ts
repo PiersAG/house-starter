@@ -19,6 +19,8 @@ export class FakeStripe implements PaymentsStripe {
   breakdown: Breakdown | null = { gross: 2500, fee: 58, net: 2442 };
   invoicePi: string | null = "pi_invoice_1";
   failNext: keyof PaymentsStripe | null = null;
+  /** When the pages this fake makes close (Stripe's default is 24 hours after they are made). */
+  checkoutExpiresAt = new Date("2026-12-11T12:00:00Z");
   private n = 0;
 
   private record(name: keyof PaymentsStripe, account: string | null, input: unknown) {
@@ -49,10 +51,16 @@ export class FakeStripe implements PaymentsStripe {
     const k = ++this.n;
     return { productId: `prod_test_${k}`, priceId: `price_test_${k}` };
   }
+  /** Run while Stripe is "making" a page (to put another opening of the link in between). */
+  duringCheckout: (() => Promise<void>) | null = null;
+
   async createCheckout(accountId: string, input: CheckoutInput) {
     this.record("createCheckout", accountId, input);
+    const during = this.duringCheckout;
+    this.duringCheckout = null;
+    if (during) await during();
     const k = ++this.n;
-    return { id: `cs_test_${k}`, url: `https://checkout.stripe.test/c/cs_test_${k}` };
+    return { id: `cs_test_${k}`, url: `https://checkout.stripe.test/c/cs_test_${k}`, expiresAt: this.checkoutExpiresAt };
   }
   async paymentBreakdown(accountId: string, paymentIntentId: string) {
     this.record("paymentBreakdown", accountId, paymentIntentId);

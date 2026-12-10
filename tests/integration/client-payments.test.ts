@@ -88,18 +88,26 @@ describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () =>
     const input = { clientName: "Proof Client", clientEmail: "", description: "Client payments proof", amount: "25.00", interval: "none", linkedRef: "" };
     const id = await raiseRequest({ ...base, tenant, currency, input });
     const link = await makeLink({ ...base, tenant, requestId: id, enabled: true });
-    const page = await openPayLink({
-      catalog,
-      stripe: calls,
-      openTenant: async () => tenant,
-      paymentMethods: async () => ["card"],
-      token: link.split("/").pop()!,
-      origin: base.origin,
-      appId: base.appId,
-    });
+    const openIt = () =>
+      openPayLink({
+        catalog,
+        stripe: calls,
+        openTenant: async () => tenant,
+        paymentMethods: async () => ["card"],
+        token: link.split("/").pop()!,
+        origin: base.origin,
+        appId: base.appId,
+      });
+    const page = await openIt();
     expect(page.kind).toBe("checkout");
     expect(page.kind === "checkout" && page.url).toMatch(/^https:\/\/checkout\.stripe\.com\//);
     say(`payment page opened on the owner's account (${owner.id})`);
+    // Opening the link again sends the client to the same page, never a second one (#401 review).
+    expect(await openIt()).toEqual(page);
+    const { getRequest } = await import("@/lib/payments/requests");
+    const opened = (await getRequest(tenant, id))!;
+    expect(opened.checkoutExpiresAt!.getTime()).toBeGreaterThan(Date.now());
+    say("the same payment page reopened on a second opening");
 
     // A repeating request opens a subscription payment page the same way.
     const monthly = await raiseRequest({ ...base, tenant, currency, input: { ...input, interval: "month" } });
@@ -138,12 +146,11 @@ describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () =>
         type: "checkout.session.completed",
         account: owner.id,
         created: Math.floor(Date.now() / 1000),
-        data: { object: { payment_status: "paid", payment_intent: pi.id, metadata: { tenant_id: "proof", request_id: id } } },
+        data: { object: { id: opened.checkoutSessionId, payment_status: "paid", payment_intent: pi.id, metadata: { tenant_id: "proof", request_id: id } } },
       },
     );
     expect(out).toBe("applied");
     expect(reports).toEqual([]);
-    const { getRequest } = await import("@/lib/payments/requests");
     const settled = (await getRequest(tenant, id))!;
     expect(settled.status).toBe("paid");
     expect(settled.fee).toBeGreaterThan(0);

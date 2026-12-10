@@ -23,6 +23,8 @@ export const PAYMENTS_DATA_MAP: Record<string, DataMapEntry> = {
       stripeProductId: "Stripe's id for the request's product, on your own Stripe account.",
       stripePriceId: "Stripe's id for the request's price, on your own Stripe account.",
       checkoutSessionId: "Stripe's id for a payment page.",
+      checkoutUrl: "The address of that payment page on Stripe, so the same page is reopened.",
+      checkoutExpiresAt: "When Stripe closes that payment page.",
       stripeSubscriptionId: "Stripe's id for a repeating payment, on your own Stripe account.",
       stripeInvoiceId: "Stripe's id for one repeating payment.",
       paymentIntentId: "Stripe's id for one payment.",
