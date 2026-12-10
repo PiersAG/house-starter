@@ -24,6 +24,8 @@
 // `npx tsx scripts/schema-change-draft.ts` prints the entry a new DDL change
 // needs, with its reverse SQL drafted.
 
+import { COMMS_SCHEMA_CHANGES } from "@/lib/migrations/changes-comms";
+
 export type Plane = "catalog" | "tenant";
 
 export interface SchemaChange {
@@ -414,4 +416,6 @@ export const SCHEMA_CHANGES: SchemaChange[] = [
     reverse:
       "DROP INDEX IF EXISTS payment_requests_status_idx;\nDROP TABLE IF EXISTS payment_requests;",
   },
+  // Messaging (issue 402): kept beside this list so the file stays under the line limit.
+  ...COMMS_SCHEMA_CHANGES,
 ];

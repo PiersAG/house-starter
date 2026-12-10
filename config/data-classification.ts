@@ -309,4 +309,25 @@ export const DATA_CLASSIFICATION: Record<string, Record<string, ColumnClass>> = 
     createdAt: own,
     updatedAt: internal,
   },
+  // Messaging (issue 402). The conversation's id is the owner's handle on it; the client's
+  // email address is shown only as "has one" on the page.
+  messageLinks: {
+    tokenHash: { class: "secret", storedAs: "sha256", writer: "lib/comms/links.ts" },
+    tenantId: internal,
+    kind: internal,
+    threadId: internal,
+    createdAt: internal,
+  },
+  messageThreads: {
+    id: own,
+    clientName: own,
+    clientEmail: own,
+    startedBy: own,
+    ownerUnread: own,
+    clientUnread: own,
+    lastMessageAt: own,
+    createdAt: own,
+    updatedAt: internal,
+  },
+  messages: { id: own, threadId: own, sender: own, body: own, createdAt: own },
 };

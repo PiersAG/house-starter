@@ -18,10 +18,12 @@
 //     Stripe subscription is KERNEL (config/kernel.ts, always on) — the WP1
 //     failed-payment grace window belongs to it, not to this flag.
 //   • booking  OFF — capability not built yet (spec drafted).
-//   • comms    OFF — spec still to follow.
+//   • comms    OFF — BUILT (app-business-core #402; wiki/specs/comms-capability-spec.md
+//     in app-business-core): owner↔client conversations reached by clients through a
+//     private link, and the one notice policy. See docs/comms.md.
 //
-// All three are also NOT BUILT — see `builtCapabilities` below, which is the
-// machine-readable form of the three "not built" notes above and is what stops
+// payments and booking are also NOT BUILT — see `builtCapabilities` below, which
+// is the machine-readable form of the "not built" notes above and is what stops
 // the control centre offering a switch that leads nowhere.
 //
 // A definition with no flag (core) is always enabled. A definition whose flag
@@ -73,8 +75,8 @@ export const builtCapabilities: Record<CapabilityFlag, boolean> = {
   payments: false,
   // Calendar, availability model, booking records. Not built (spec drafted).
   booking: false,
-  // Message storage and sending schedule. Not built (spec still to follow).
-  comms: false,
+  // Conversations, clients' private links and the notice policy (#402). Built; off by default.
+  comms: true,
 };
 
 /**

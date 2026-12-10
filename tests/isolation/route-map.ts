@@ -154,6 +154,11 @@ export const ROUTE_EXCLUSIONS: { prefix: string; reason: string }[] = [
       "a client's payment link, reached without a session by an unguessable token; only the token's hash is stored, and the token alone finds the workspace and the request (issue 401)",
   },
   {
+    prefix: "/api/messages/c",
+    reason:
+      "a client's private link to their conversation, reached without a session by an unguessable token; only the token's hash is stored, and the token alone finds the workspace and the conversation (issue 402)",
+  },
+  {
     prefix: "/api/health",
     reason: "deliberately unauthenticated liveness probe, holds no tenant data",
   },
@@ -226,6 +231,14 @@ export const ROUTE_EXCLUSIONS: { prefix: string; reason: string }[] = [
  * tests/unit/isolation-route-coverage.test.ts.
  */
 export const WRITABLE_ROUTE_EXEMPTIONS: { path: string; reason: string }[] = [
+  {
+    path: "/api/messages/c/[token]",
+    reason:
+      "A client posts a reply (or, through the contact link, a new conversation) here without a session. " +
+      "It reads no session; the workspace and the conversation come only from the token's hash in the " +
+      "catalog (lib/comms/links.ts), never from the caller, so a signed-in tenant-A caller has no other " +
+      "tenant's data to reach through it without that tenant's link (issue 402).",
+  },
   {
     path: "/api/payments/webhook",
     reason:

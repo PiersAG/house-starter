@@ -1,7 +1,8 @@
 // COMMS capability settings (settings-registry-spec §6 · COMMS, flag: `comms`).
-// Registered now, HIDDEN behind the `comms` flag — the comms spec is still to
-// follow. Reserved here so booking/billing can register events against these
-// keys, and so notification preferences (client-scoped) have a stable home.
+// HIDDEN behind the `comms` flag (app-business-core #402; comms-capability-spec in
+// app-business-core). Read by lib/comms/ (service.ts, notify.ts); booking registers
+// its confirmations against comms.booking_confirmations. A client's preferences are
+// keyed by their conversation's id (lib/comms/service.ts CLIENT_SCOPED_KEYS).
 
 import type { SettingDefinition } from "@/lib/settings/types";
 
@@ -54,7 +55,8 @@ export const commsSettings: SettingDefinition[] = [
     capability: "comms",
     functionalGroup: "Notifications",
     label: "Reminders",
-    description: "Opt-in reminders. Off by default; a client preference. (Post-v0.)",
+    description:
+      "Opt-in reminders. Off by default; a client preference. Nothing sends a reminder until the job queue exists (app-business-core #786).",
     valueType: "boolean",
     factoryDefault: false,
     clientScoped: true,
@@ -66,7 +68,7 @@ export const commsSettings: SettingDefinition[] = [
     functionalGroup: "Notifications",
     label: "Quiet hours",
     description:
-      "A window in which non-critical notifications are suppressed. A client preference; none by default.",
+      "A window in which non-critical notifications are not emailed (the message waits on the client's page): {\"start\":\"21:00\",\"end\":\"07:00\",\"timeZone\":\"Europe/London\"}. A client preference; none by default.",
     valueType: "json",
     factoryDefault: null,
     clientScoped: true,
