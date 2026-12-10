@@ -15,6 +15,7 @@ import "server-only";
 
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/billing/stripe";
+import { ownerAccountParams } from "@/lib/payments/account-params";
 import { breakdownFrom } from "@/lib/payments/money";
 import { flagsFromStripeAccount } from "@/lib/payments/account-state";
 import type { PaymentsStripe } from "@/lib/payments/types";
@@ -25,11 +26,9 @@ const idOf = <T extends { id: string }>(v: Expandable<T>): string | null =>
 
 export const stripeCalls: PaymentsStripe = {
   async createAccount({ email, metadata }) {
-    const account = await getStripe().accounts.create({
-      type: "standard",
-      ...(email ? { email } : {}),
-      metadata,
-    });
+    // Accounts v2: Stripe refuses v1's `type: "standard"` for a new Connect platform
+    // (house-starter ci.yml run 48648940940). What is asked for is in account-params.ts.
+    const account = await getStripe().v2.core.accounts.create(ownerAccountParams({ email, metadata }));
     return { id: account.id };
   },
 

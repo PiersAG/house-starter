@@ -14,7 +14,8 @@
 // the build — in production the restricted key would refuse it.
 //
 // Client payments (PiersAG/app-business-core#401) add the Connect calls: making
-// each owner's Standard account and its sign-up link, reading it back, and — on the
+// each owner's account (through Accounts v2, which Stripe requires of a new Connect
+// platform) and its sign-up link, reading it back, and — on the
 // owner's connected account — the request's product and price, its payment page
 // and the payment's fee. Those run with the Stripe-Account header on the owner's
 // account; the restricted key needs the same permissions for connected accounts.
@@ -51,11 +52,11 @@ export const STRIPE_PERMISSIONS: readonly StripePermission[] = [
     why: "Let a customer update their card or cancel (app/api/billing/portal/route.ts, lib/billing/gate.ts).",
   },
   {
-    resource: "accounts",
+    resource: "v2.core.accounts",
     call: "create",
     permission: "Accounts",
     access: "Write",
-    why: "Make an owner's Connect Standard payout account (lib/payments/stripe-calls.ts, #401).",
+    why: "Make an owner's Connect payout account through Accounts v2, as a Standard account was: full Stripe dashboard, Stripe's fees and losses (lib/payments/stripe-calls.ts, lib/payments/account-params.ts, #401).",
   },
   {
     resource: "accounts",
