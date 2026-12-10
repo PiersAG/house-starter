@@ -9,17 +9,27 @@
 // what a Standard account was: the owner gets Stripe's full dashboard, Stripe collects
 // its own fees from the owner and carries the losses (refunds, disputes), and the owner
 // is the merchant of record, so clients pay the owner directly (direct charges, W2.3 —
-// no application fee). Stripe's hosted sign-up collects everything else (country,
-// identity, bank). Read back, sign-up link and deletion stay on v1, which Stripe serves
-// for a v2 account (proved on the real test account, house-starter PR #188).
+// no application fee). Stripe's hosted sign-up collects everything else (identity,
+// bank, tax). Read back, sign-up link and deletion stay on v1, which Stripe serves for
+// a v2 account (proved on the real test account, house-starter PR #188).
 
 import type Stripe from "stripe";
+
+/**
+ * The country the owners' businesses are in. Stripe needs it before it lets the account
+ * take payments ("The field identity.country is required before setting
+ * configuration.merchant", PR #188's run). The old v1 call gave the owner the app's
+ * own country without asking; the template is for UK businesses (its legal terms are
+ * UK, its default currency pounds), so GB. An app for another country changes it here.
+ */
+export const OWNER_COUNTRY = "GB";
 
 export function ownerAccountParams(input: {
   email: string | null;
   metadata: { app_id: string; tenant_id: string };
 }): Stripe.V2.Core.AccountCreateParams {
   return {
+    identity: { country: OWNER_COUNTRY },
     dashboard: "full",
     defaults: { responsibilities: { fees_collector: "stripe", losses_collector: "stripe" } },
     configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
