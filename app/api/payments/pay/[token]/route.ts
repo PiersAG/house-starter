@@ -52,6 +52,10 @@ async function handleGET(request: Request, context: { params: Promise<{ token: s
   if (result === "done") {
     return page(200, "Thank you", "Your payment has gone through. Stripe emails you a receipt; there is nothing more to do here.");
   }
+  if (result === "cancelled") {
+    // Back from Stripe's page without paying: say so, rather than send the client straight back.
+    return page(200, "Payment not made", "Nothing has been taken. To pay, open the payment link again.");
+  }
   try {
     const outcome = await openPayLink({
       catalog: catalogDb,

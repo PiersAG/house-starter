@@ -124,6 +124,12 @@ describe(`client payments, posture: payments ${ON ? "ON" : "OFF"}`, () => {
       expect(res.headers.get("content-type")).toMatch(/text\/html/);
       expect(await res.text()).toMatch(/not valid/);
     });
+
+    it("a client back from Stripe's page without paying is told so, not sent back to Stripe", async () => {
+      const res = await payGET(new Request(`${BASE}/api/payments/pay/${TOKEN}?result=cancelled`), params({ token: TOKEN }));
+      expect(res.status).toBe(200);
+      expect(await res.text()).toMatch(/Nothing has been taken/);
+    });
   }
 });
 
