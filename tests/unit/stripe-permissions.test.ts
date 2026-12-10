@@ -40,7 +40,18 @@ describe("the permission list matches the code", () => {
   }
 
   it("finds the template's Stripe calls (the scan works)", () => {
-    expect([...calls.keys()].sort()).toEqual(["billingPortal.sessions.create", "checkout.sessions.create"]);
+    expect([...calls.keys()].sort()).toEqual([
+      // client payments (app-business-core issue 401): Connect, on the owner's account
+      "accountLinks.create",
+      "accounts.create",
+      "accounts.retrieve",
+      "billingPortal.sessions.create",
+      "checkout.sessions.create",
+      "invoices.retrieve",
+      "paymentIntents.retrieve",
+      "prices.create",
+      "products.create",
+    ]);
   });
 
   it("every Stripe call in app/, lib/ and components/ has its permission listed", () => {

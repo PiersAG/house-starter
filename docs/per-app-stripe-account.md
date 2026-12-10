@@ -43,10 +43,23 @@ the account holder is the same legal entity.
    None — the list is `lib/billing/permissions.ts`, and a test fails the build
    when this table and the code disagree:
 
-   | Permission | Access |
-   |---|---|
-   | Checkout Sessions | Write |
-   | Customer portal | Write |
+   | Permission | Access | Used for |
+   |---|---|---|
+   | Checkout Sessions | Write | the subscription checkout, and a client's payment page |
+   | Customer portal | Write | the subscription's card and cancel page |
+   | Accounts | Write | client payments: make an owner's payout account |
+   | Accounts | Write | client payments: read the payout account back |
+   | Accounts | Write | client payments: the owner's Stripe sign-up link |
+   | Products | Write | client payments: each request's product |
+   | Prices | Write | client payments: each request's price |
+   | PaymentIntents | Read | client payments: a payment's Stripe fee |
+   | Invoices | Read | client payments: a repeating payment's invoice |
+
+   The client-payments rows (app-business-core issue 401) act on the owners'
+   connected accounts, so grant them for connected accounts too. They are
+   needed only when the app turns client payments on. The permission names are
+   those of Stripe's restricted-key page when this was written: confirm them
+   with a test-mode restricted key before live mode (launch checklist).
 
    Use this restricted key (`rk_…`) as the app's billing key. Production refuses
    a full-power secret key (`sk_…`) with a plain message saying so. Make the
