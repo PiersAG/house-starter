@@ -26,7 +26,7 @@ function when(d: Date): string {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d) + " UTC";
 }
 
-export default async function MessagesPage(props?: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function MessagesPage(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (!isCapabilityEnabled("comms")) notFound();
   const session = await auth();
   if (!session?.user) redirect("/login");
@@ -36,7 +36,7 @@ export default async function MessagesPage(props?: { searchParams?: Promise<Reco
   const messagingOn = (await getSetting<boolean>(stores, "comms.direct_messaging_enabled")) === true;
   const contactOn = messagingOn && (await getSetting<boolean>(stores, "comms.client_can_initiate")) === true;
 
-  const params = (await props?.searchParams) ?? {};
+  const params = (await props.searchParams) ?? {};
   const wanted = typeof params.thread === "string" && ID.test(params.thread) ? params.thread : null;
   const open = wanted ? await getThread(tenant, wanted) : null;
 

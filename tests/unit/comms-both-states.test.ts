@@ -99,7 +99,7 @@ describe(`messaging, posture: comms ${ON ? "ON" : "OFF"}`, () => {
 
     it("the Messages page is not found", async () => {
       session.value = OWNER;
-      await expect(MessagesPage()).rejects.toThrow("NEXT_NOT_FOUND");
+      await expect(MessagesPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
     });
   } else {
     it.each(OWNER_CALLS)("%s answers 401 signed out", async (_name, call) => {
