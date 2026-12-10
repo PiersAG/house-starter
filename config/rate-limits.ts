@@ -84,6 +84,15 @@ export const ROUTE_LIMITS = {
   },
   "payments.pay": { perClient: { limit: 20, windowSeconds: 60 }, public: true },
   "payments.webhook": { perClient: { limit: 600, windowSeconds: 60 }, public: true },
+  // Messaging (app-business-core #402). The owner's writes; and a client's private link,
+  // which is public (no sign-in) and can start a conversation through the contact link,
+  // so it gets a modest per-address ceiling.
+  "messages.write": {
+    perClient: { limit: 30, windowSeconds: 60 },
+    perAccount: { limit: 30, windowSeconds: 60 },
+    public: false,
+  },
+  "messages.client": { perClient: { limit: 20, windowSeconds: 60 }, public: true },
   // Settings and tenant reads/writes.
   "settings.read": {
     perClient: { limit: 120, windowSeconds: 60 },

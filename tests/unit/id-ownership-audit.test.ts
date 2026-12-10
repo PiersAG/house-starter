@@ -69,6 +69,14 @@ const NOT_A_RECORD_ID: Record<string, string> = {
     "[id] is a payment request in the caller's own workspace database, opened by getTenantDb() from the session (issue 401): another workspace's request is not in that database at all, and a request belongs to the business, not to one user of it.",
   "app/api/payments/pay/[token]/route.ts":
     "token is a payment link's secret, looked up by its hash in payment_links, which names the workspace and the request (lib/payments/links.ts); the caller chooses neither (issue 401).",
+  "app/api/messages/threads/[id]/route.ts":
+    "[id] is a conversation in the caller's own workspace database, opened by getTenantDb() from the session (issue 402): another workspace's conversation is not in that database at all, and a conversation belongs to the business, not to one user of it.",
+  "app/api/messages/threads/[id]/read/route.ts":
+    "[id] is a conversation in the caller's own workspace database, opened by getTenantDb() from the session (issue 402).",
+  "app/api/messages/threads/[id]/link/route.ts":
+    "[id] is a conversation in the caller's own workspace database, opened by getTenantDb() from the session (issue 402).",
+  "app/api/messages/c/[token]/route.ts":
+    "token is a client's private link, looked up by its hash in message_links, which names the workspace and the conversation (lib/comms/links.ts); the caller chooses neither (issue 402).",
   "app/reset-password/page.tsx":
     "token is a single-use secret from a reset link, looked up by its hash and bound to its account (lib/password-reset.ts), not a record id chosen by the caller.",
 };

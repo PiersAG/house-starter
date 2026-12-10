@@ -28,6 +28,14 @@ export type FormEntry = {
 const RESET_TOKEN = "browser-suite-sample-token-0000";
 
 export const FORMS: Record<string, FormEntry> = {
+  "message-thread": {
+    source: "app/dashboard/messages/MessagesControls.tsx",
+    path: "/dashboard/messages",
+    signedIn: true,
+    submit: /start conversation/i,
+    typed: true,
+    requiresFlag: "comms",
+  },
   "payment-request": {
     source: "app/dashboard/payments/PaymentsControls.tsx",
     path: "/dashboard/payments",

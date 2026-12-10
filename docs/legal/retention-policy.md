@@ -43,6 +43,9 @@ Produced from config/personal-data.ts. The retention job (lib/privacy/retention-
 - paymentAccounts (Payment service records): While your account is open. On account deletion: deleted.
 - paymentLinks (Payment service records): While your account is open. On account deletion: deleted.
 - paymentEvents (Payment service records): 90 days. Rows older than 90 days are deleted. On account deletion: nothing to erase.
+- messageThreads (Your own data): While your account is open, or until you delete the conversation. On account deletion: the account's own database is wiped and removed.
+- messages (Your own data): While your account is open, or until you delete the conversation. On account deletion: the account's own database is wiped and removed.
+- messageLinks (Messaging service records): While your account is open, or until you delete the conversation. On account deletion: deleted.
 
 ## Account deletion
 

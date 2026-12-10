@@ -47,6 +47,8 @@ export const PAGE_ROUTES: Record<string, PageRoute> = {
   // Behind the `payments` capability (issue 401): audited while it is on; while it is
   // off, as in the template, the suite checks the page is absent.
   "/dashboard/payments": { visit: "/dashboard/payments", signedOut: false, requiresFlag: "payments" },
+  // Behind the `comms` capability (issue 402), the same way.
+  "/dashboard/messages": { visit: "/dashboard/messages", signedOut: false, requiresFlag: "comms" },
   "/dashboard/settings": { visit: "/dashboard/settings", signedOut: false },
   "/legal/dpa": { visit: "/legal/dpa", signedOut: true },
   "/legal/service-agreement": { visit: "/legal/service-agreement", signedOut: true },
