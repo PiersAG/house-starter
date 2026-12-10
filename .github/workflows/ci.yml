@@ -209,7 +209,8 @@ jobs:
       # secret — and actually exercises the clock once the secret is provided.
       #
       # Client payments (app-business-core issue 401): tests/integration/client-payments.test.ts
-      # runs in the same step, with the same key, only when this run was started with
+      # runs in the same step, with the same key: its owner-account check on every run that
+      # has the real key, and the whole proof only when this run was started with
       # client_payments_proof — then a missing key or a missing signed-up test owner fails.
       - name: Billing grace test-clock (real Stripe test key only; auto-skips without one)
         run: npm run test:integration

@@ -31,7 +31,9 @@ describe("the permission list matches the code", () => {
   const calls = new Map<string, string[]>();
   for (const f of SOURCES) {
     const text = readFileSync(join(ROOT, f), "utf8");
-    for (const m of text.matchAll(/getStripe\(\)\s*\.\s*([A-Za-z_.\s]+?)\s*\.\s*([A-Za-z_]+)\s*\(/g)) {
+    // Digits too: Stripe's newer calls sit under `v2.` (#401); a letters-only pattern
+    // never saw them, so such a call would have needed no listed permission.
+    for (const m of text.matchAll(/getStripe\(\)\s*\.\s*([A-Za-z0-9_.\s]+?)\s*\.\s*([A-Za-z0-9_]+)\s*\(/g)) {
       const resource = m[1].replace(/\s+/g, "");
       if (resource === "webhooks") continue; // signature check — local, no permission
       const key = `${resource}.${m[2]}`;
@@ -43,7 +45,6 @@ describe("the permission list matches the code", () => {
     expect([...calls.keys()].sort()).toEqual([
       // client payments (app-business-core issue 401): Connect, on the owner's account
       "accountLinks.create",
-      "accounts.create",
       "accounts.retrieve",
       "billingPortal.sessions.create",
       "checkout.sessions.create",
@@ -51,6 +52,8 @@ describe("the permission list matches the code", () => {
       "paymentIntents.retrieve",
       "prices.create",
       "products.create",
+      // the owner's account is made through Accounts v2 (#401, Stripe's requirement)
+      "v2.core.accounts.create",
     ]);
   });
 
