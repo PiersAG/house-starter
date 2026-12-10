@@ -35,6 +35,12 @@ A repeating request is a mandate: the client agrees once, and each later payment
 Stripe collects appears on the board as its own paid row.
 
 The factory takes no share: Standard accounts, direct charges, no application fee.
+Stripe now makes a new platform's connected accounts through its Accounts v2 interface,
+so the owner's account is made there with what a Standard account was: Stripe's full
+dashboard for the owner, Stripe collecting its fees from the owner and carrying the
+losses, the owner the merchant of record (`lib/payments/account-params.ts`). Reading
+it back, its sign-up link and deleting it stay on the older calls, which Stripe serves
+for such an account.
 
 ## Setting it up for an app
 
@@ -86,4 +92,9 @@ against Stripe's test mode, on the template's `main`:
    test key, or with no signed-up test owner, it fails; it never skips.
 
 On a pull request, or a push, the proof is not run (its suite is skipped), because a
-pull request's run has neither Connect nor a signed-up owner.
+pull request's run has neither Connect nor a signed-up owner. Every run that has the
+real test key, pull requests included, does run one part for real: an owner's account
+is made with exactly what the app asks Stripe for, read back as sign-up still to do,
+given its sign-up link and deleted (log line `client payments check: …`, which also
+names the Stripe account the test key belongs to). A change in what Stripe accepts
+for that call fails the pull request, not the proof after the merge.

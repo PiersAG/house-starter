@@ -18,13 +18,22 @@ export interface AccountFlags {
   disabledReason: string | null;
 }
 
+/** The reason Stripe gives on an account whose owner has sent it nothing yet. */
+const NOT_SIGNED_UP = "requirements.past_due";
+
 /** The state for a workspace's payout account; null means it has none yet. */
 export function connectState(flags: AccountFlags | null | undefined): ConnectState {
   if (!flags) return "not_connected";
   if (flags.chargesEnabled && flags.payoutsEnabled) return "active";
-  // Stripe has the owner's details but is holding charges or payouts back (a check it
-  // still needs, or a problem it found): the owner must go back to Stripe.
-  if (flags.detailsSubmitted || flags.disabledReason) return "restricted";
+  // Stripe has the owner's details, or had the account taking payments, and is now
+  // holding charges or payouts back (a check it still needs, or a problem it found):
+  // the owner must go back to Stripe.
+  if (flags.detailsSubmitted || flags.chargesEnabled || flags.payoutsEnabled) return "restricted";
+  // Nothing sent to Stripe yet. Stripe reports a brand-new account as
+  // "requirements.past_due" from the start (Accounts v2, seen on the real test account,
+  // house-starter PR #188): that is the sign-up still to do, not a problem. Any other
+  // reason (rejected, paused by the platform, under review) is a problem.
+  if (flags.disabledReason && flags.disabledReason !== NOT_SIGNED_UP) return "restricted";
   return "onboarding_incomplete";
 }
 

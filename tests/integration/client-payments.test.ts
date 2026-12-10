@@ -13,9 +13,16 @@
 //      is taken on the owner's account, and the app's Connect handler settles the
 //      request with Stripe's real fee: gross, fee, net.
 //
-// Outside that proof run (CLIENT_PAYMENTS_PROOF unset) the suite is skipped: it needs
+// Outside that proof run (CLIENT_PAYMENTS_PROOF unset) the proof is skipped: it needs
 // Connect switched on and an onboarded test owner, which a pull request's run does not
 // have. Inside it, a missing key or a missing owner FAILS, loudly — never a skip.
+//
+// The first block below runs on EVERY CI run that has the real test key, pull requests
+// included: it makes an owner's account with exactly what the app asks Stripe for
+// (lib/payments/account-params.ts), reads it back, makes its sign-up link and deletes
+// it. Stripe once changed what it accepts for that call (Accounts v1 refused for a new
+// platform, ci.yml run 48648940940) and only the proof after the merge found it; this
+// meets such a change on the pull request.
 
 import { beforeAll, describe, expect, it } from "vitest";
 import Stripe from "stripe";
@@ -25,14 +32,45 @@ import type { AppDatabase } from "@/lib/users";
 
 const PROOF = process.env.CLIENT_PAYMENTS_PROOF === "1";
 const RAW_KEY = process.env.STRIPE_TEST_SECRET_KEY ?? "";
+const REAL_KEY = /^sk_test_/.test(RAW_KEY) && !RAW_KEY.includes("ci-") && !RAW_KEY.toLowerCase().includes("dummy");
 const say = (line: string) => console.log(`client payments proof: ${line}`);
+
+describe.skipIf(!REAL_KEY)("an owner's payout account on real Stripe test mode, on every run with the key (#401)", () => {
+  it("is made with the app's own request, read back as sign-up still to do, given its sign-up link, and deleted", async () => {
+    const raw = new Stripe(RAW_KEY);
+    const { ownerAccountParams } = await import("@/lib/payments/account-params");
+    const { connectState, flagsFromStripeAccount } = await import("@/lib/payments/account-state");
+    const made = await raw.v2.core.accounts.create(
+      ownerAccountParams({ email: null, metadata: { app_id: "house-starter-check", tenant_id: "check" } }),
+    );
+    try {
+      expect(made.id).toMatch(/^acct_/);
+      expect(connectState(flagsFromStripeAccount(await raw.accounts.retrieve(made.id)))).toBe("onboarding_incomplete");
+      const link = await raw.accountLinks.create({
+        account: made.id,
+        type: "account_onboarding",
+        refresh_url: "https://example.com/api/payments/connect/refresh",
+        return_url: "https://example.com/api/payments/connect/return",
+      });
+      expect(link.url).toMatch(/^https:\/\/connect\.stripe\.com\//);
+      const platform = await raw.accounts.retrieveCurrent();
+      const where = platform.settings?.dashboard?.display_name || platform.business_profile?.name || "(no name)";
+      console.log(
+        `client payments check: an owner's account was made, read back and given its sign-up link on real Stripe ` +
+          `(Stripe account "${where}", …${platform.id.slice(-6)}, test mode)`,
+      );
+    } finally {
+      await raw.accounts.del(made.id);
+    }
+  });
+});
 
 describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () => {
   let raw: Stripe;
   let calls: typeof import("@/lib/payments/stripe-calls").stripeCalls;
 
   beforeAll(async () => {
-    if (!/^sk_test_/.test(RAW_KEY) || RAW_KEY.includes("ci-") || RAW_KEY.toLowerCase().includes("dummy")) {
+    if (!REAL_KEY) {
       throw new Error("The client payments proof needs the real Stripe test key (STRIPE_TEST_SECRET_KEY); none was given.");
     }
     process.env.STRIPE_SECRET_KEY = RAW_KEY;
@@ -62,9 +100,19 @@ describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () =>
     const accounts = await raw.accounts.list({ limit: 100 });
     const owner = accounts.data.find((a) => a.charges_enabled && a.payouts_enabled);
     if (!owner) {
+      // Say where the owner was looked for and what was there, so the person who did the
+      // sign-up can see at once whether it went to another Stripe account or is unfinished.
+      const platform = await raw.accounts.retrieveCurrent();
+      const where = platform.settings?.dashboard?.display_name || platform.business_profile?.name || "(no name)";
+      const seen = accounts.data
+        .map((a) => `…${a.id.slice(-6)} (charges ${a.charges_enabled ? "on" : "off"}, payouts ${a.payouts_enabled ? "on" : "off"}, details ${a.details_submitted ? "sent" : "not sent"})`)
+        .join("; ");
       throw new Error(
-        "No connected test owner has finished Stripe's sign-up. At landing, the CEO completes Stripe's " +
-          "test sign-up for one test owner (Stripe dashboard, test mode: Connect → Connected accounts).",
+        `No connected test owner has finished Stripe's sign-up on the Stripe account "${where}" ` +
+          `(…${platform.id.slice(-6)}), the one the test key belongs to, in test mode. ` +
+          `Connected accounts found there: ${accounts.data.length}${seen ? ` — ${seen}` : ""}. ` +
+          "At landing, the CEO completes Stripe's test sign-up for one test owner on that account " +
+          "(Stripe dashboard, test mode: Connect → Connected accounts).",
       );
     }
     const currency = (owner.default_currency ?? "gbp").toUpperCase();

@@ -68,6 +68,18 @@ describe("the payout account's state (W2.2)", () => {
     expect(connectState({ ...f, chargesEnabled: true, payoutsEnabled: true })).toBe("active");
     expect(connectState({ ...f, detailsSubmitted: true })).toBe("restricted");
     expect(connectState({ ...f, chargesEnabled: true, disabledReason: "requirements.past_due" })).toBe("restricted");
+    expect(connectState({ ...f, payoutsEnabled: true })).toBe("restricted");
+    // A brand-new Accounts v2 account, as Stripe reads it back before any sign-up
+    // (house-starter PR #188, real test account): past due means "sign-up still to do".
+    const fresh = flagsFromStripeAccount({
+      charges_enabled: false,
+      payouts_enabled: false,
+      details_submitted: false,
+      requirements: { disabled_reason: "requirements.past_due" },
+    });
+    expect(connectState(fresh)).toBe("onboarding_incomplete");
+    expect(connectState({ ...fresh, disabledReason: "rejected.fraud" })).toBe("restricted");
+    expect(connectState({ ...fresh, disabledReason: "platform_paused" })).toBe("restricted");
     expect(flagsFromStripeAccount({ charges_enabled: true, payouts_enabled: true, details_submitted: true, requirements: { disabled_reason: null } })).toEqual({
       chargesEnabled: true,
       payoutsEnabled: true,
