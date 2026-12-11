@@ -65,7 +65,7 @@ async function handlePOST(request: Request): Promise<Response> {
     );
   }
 
-  // Only `flow` is read; any other field is refused (#448).
+  // Only `flow` is read; any other field is refused (issue 448).
   const body = readPlanBody(await request.text(), ["flow"] as const);
   if (!body.ok) return NextResponse.json({ error: "Unknown billing page." }, { status: body.status });
   const flow = body.value.flow;

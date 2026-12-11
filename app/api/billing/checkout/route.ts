@@ -70,7 +70,7 @@ async function handlePOST(request: Request): Promise<Response> {
     );
   }
 
-  // Only `tier` and `interval` are read; any other field is refused (#448).
+  // Only `tier` and `interval` are read; any other field is refused (issue 448).
   const body = readPlanBody(await request.text(), ["tier", "interval"] as const);
   if (!body.ok) return NextResponse.json({ error: body.error }, { status: body.status });
   const choice: PlanChoice = body.value;
