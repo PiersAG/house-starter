@@ -7,15 +7,14 @@
 //   1. a Connect Standard account is made for an owner, read back (sign-up not yet
 //      done, so payment requests stay off) and its Stripe sign-up link made; the
 //      account is then deleted again;
-//   2. on the test owner that finished Stripe's sign-up (the CEO's one click-through
-//      at landing), a payment request gets its product and price on that account,
+//   2. on the proof's test owner (made through the API with Stripe's test values,
+//      tests/integration/proof-owner.ts — no hand sign-up), a payment request gets its product and price on that account,
 //      a client payment page opens for it (one-off and repeating), a real card payment
 //      is taken on the owner's account, and the app's Connect handler settles the
-//      request with Stripe's real fee: gross, fee, net.
+//      request from Stripe's balance entry: gross, fee, net (fee 0 for this test owner).
 //
 // Outside that proof run (CLIENT_PAYMENTS_PROOF unset) the proof is skipped: it needs
-// Connect switched on and an onboarded test owner, which a pull request's run does not
-// have. Inside it, a missing key or a missing owner FAILS, loudly — never a skip.
+// Connect switched on, which a pull request's run does not have. Inside it, a missing key or a missing owner FAILS, loudly — never a skip.
 //
 // The first block below runs on EVERY CI run that has the real test key, pull requests
 // included: it makes an owner's account with exactly what the app asks Stripe for
@@ -29,28 +28,12 @@ import Stripe from "stripe";
 import { drizzle } from "drizzle-orm/libsql";
 import { createMigrationDatabase, runMigrations } from "@/lib/migrate";
 import type { AppDatabase } from "@/lib/users";
+import { ensureProofOwner, waitForBreakdown } from "./proof-owner";
 
 const PROOF = process.env.CLIENT_PAYMENTS_PROOF === "1";
 const RAW_KEY = process.env.STRIPE_TEST_SECRET_KEY ?? "";
 const REAL_KEY = /^sk_test_/.test(RAW_KEY) && !RAW_KEY.includes("ci-") && !RAW_KEY.toLowerCase().includes("dummy");
 const say = (line: string) => console.log(`client payments proof: ${line}`);
-
-// One connected account as the person doing the test sign-up needs to see it: whether
-// payments and payouts are on, whether its details were sent, and what Stripe itself
-// still asks for (its own reason and the items due), so an unfinished sign-up names
-// what is left instead of only "not finished" (AUTO-401-FIX6: the CEO's click-through
-// left …iau5CU with "details not sent" and the proof could not say why).
-function describeAccount(a: Stripe.Account): string {
-  const due = [...new Set([...(a.requirements?.past_due ?? []), ...(a.requirements?.currently_due ?? [])])];
-  const reason = a.requirements?.disabled_reason;
-  return (
-    `…${a.id.slice(-6)} (charges ${a.charges_enabled ? "on" : "off"}, payouts ${a.payouts_enabled ? "on" : "off"}, ` +
-    `details ${a.details_submitted ? "sent" : "not sent"}` +
-    (reason ? `, Stripe's reason: ${reason}` : "") +
-    (due.length ? `, Stripe still asks for: ${due.join(", ")}` : "") +
-    ")"
-  );
-}
 
 describe.skipIf(!REAL_KEY)("an owner's payout account on real Stripe test mode, on every run with the key (#401)", () => {
   it("is made with the app's own request, read back as sign-up still to do, given its sign-up link, and deleted", async () => {
@@ -76,28 +59,39 @@ describe.skipIf(!REAL_KEY)("an owner's payout account on real Stripe test mode, 
         `client payments check: an owner's account was made, read back and given its sign-up link on real Stripe ` +
           `(Stripe account "${where}", …${platform.id.slice(-6)}, test mode)`,
       );
-      // Say on every run whether the test owner the proof needs is ready, and if not what
-      // Stripe still asks for, so an unfinished sign-up shows on the pull request, not
-      // first at the proof after the merge. A report only: a pull request needs no owner.
-      const others = (await raw.accounts.list({ limit: 100 })).data.filter((a) => a.id !== made.id);
-      const ready = others.find((a) => a.charges_enabled && a.payouts_enabled);
-      console.log(
-        `client payments check: test owner for the proof ${ready ? `ready (…${ready.id.slice(-6)})` : "NOT ready"}; ` +
-          `connected accounts: ${others.length}${others.length ? ` — ${others.map(describeAccount).join("; ")}` : ""}`,
+      // The proof's test owner, made or reused through the API (tests/integration/proof-owner.ts),
+      // and a test card payment on it read back with Stripe's fee — so a change in what Stripe
+      // accepts shows on the pull request, not first at the proof after the merge
+      // (AUTO-401-FIX6 stopped there: a hand sign-up Stripe's dashboard cannot finish).
+      const owner = await ensureProofOwner(raw, (l) => console.log(`client payments check: ${l}`));
+      const pi = await raw.paymentIntents.create(
+        {
+          amount: 100,
+          currency: (owner.default_currency ?? "gbp").toLowerCase(),
+          payment_method: "pm_card_visa",
+          confirm: true,
+          automatic_payment_methods: { enabled: true, allow_redirects: "never" },
+          metadata: { purpose: "house-starter owner check" },
+        },
+        { stripeAccount: owner.id },
       );
-      if (!ready) {
-        // The owner's account is an Accounts v2 account: its own list of what is still due
-        // says what each item is and who must act (the owner, or the platform).
-        for (const a of others) {
-          const v2 = await raw.v2.core.accounts.retrieve(a.id, { include: ["requirements"] });
-          const items = (v2.requirements?.entries ?? []).map((e) => `${e.description} (from ${e.awaiting_action_from})`);
-          console.log(`client payments check: …${a.id.slice(-6)} still due in Stripe: ${items.length ? items.join("; ") : "nothing listed"}`);
-        }
-      }
+      expect(pi.status).toBe("succeeded");
+      // Read back through the app's own call, as its payment handler does.
+      process.env.STRIPE_SECRET_KEY = RAW_KEY;
+      const { stripeCalls } = await import("@/lib/payments/stripe-calls");
+      const { breakdown, waitedMs } = await waitForBreakdown(() => stripeCalls.paymentBreakdown(owner.id, pi.id));
+      console.log(
+        `client payments check: a test card payment on the owner was taken and read back through the app's own call ` +
+          `after ${waitedMs}ms: ${breakdown ? `gross ${breakdown.gross}, Stripe fee ${breakdown.fee}, net ${breakdown.net}` : "no fee record from Stripe"}`,
+      );
+      // The breakdown is read from Stripe's balance entry and adds up (gross − fee = net is
+      // checked by the app's own reader); this platform-run owner's fee is 0 (proof-owner.ts).
+      expect(breakdown).not.toBeNull();
+      expect(breakdown!.gross).toBe(100);
     } finally {
       await raw.accounts.del(made.id);
     }
-  });
+  }, 300_000); // a new test owner may take Stripe up to three minutes to check (proof-owner.ts)
 });
 
 describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () => {
@@ -131,23 +125,8 @@ describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () =>
     }
   });
 
-  it("on the signed-up test owner: price, payment page, a real card payment, settled with Stripe's fee", async () => {
-    const accounts = await raw.accounts.list({ limit: 100 });
-    const owner = accounts.data.find((a) => a.charges_enabled && a.payouts_enabled);
-    if (!owner) {
-      // Say where the owner was looked for and what was there, so the person who did the
-      // sign-up can see at once whether it went to another Stripe account or is unfinished.
-      const platform = await raw.accounts.retrieveCurrent();
-      const where = platform.settings?.dashboard?.display_name || platform.business_profile?.name || "(no name)";
-      const seen = accounts.data.map(describeAccount).join("; ");
-      throw new Error(
-        `No connected test owner has finished Stripe's sign-up on the Stripe account "${where}" ` +
-          `(…${platform.id.slice(-6)}), the one the test key belongs to, in test mode. ` +
-          `Connected accounts found there: ${accounts.data.length}${seen ? ` — ${seen}` : ""}. ` +
-          "At landing, the CEO completes Stripe's test sign-up for one test owner on that account " +
-          "(Stripe dashboard, test mode: Connect → Connected accounts).",
-      );
-    }
+  it("on the proof's test owner: price, payment page, a real card payment, settled from Stripe's balance entry", async () => {
+    const owner = await ensureProofOwner(raw, say);
     const currency = (owner.default_currency ?? "gbp").toUpperCase();
     const { connectState, flagsFromStripeAccount } = await import("@/lib/payments/account-state");
     expect(connectState(flagsFromStripeAccount(owner))).toBe("active");
@@ -218,6 +197,9 @@ describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () =>
       { stripeAccount: owner.id },
     );
     expect(pi.status).toBe("succeeded");
+    // Stripe writes the owner's balance entry (the fee) a few seconds after the payment
+    // (3.6s on house-starter PR #190's run); its payment notice comes after that, so wait.
+    expect((await waitForBreakdown(() => calls.paymentBreakdown(owner.id, pi.id))).breakdown).not.toBeNull();
     const { handleConnectEvent } = await import("@/lib/payments/webhook");
     const reports: string[] = [];
     const out = await handleConnectEvent(
@@ -234,9 +216,12 @@ describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () =>
     expect(reports).toEqual([]);
     const settled = (await getRequest(tenant, id))!;
     expect(settled.status).toBe("paid");
-    expect(settled.fee).toBeGreaterThan(0);
+    // Stripe's fee as its balance entry records it: 0 for this platform-run test owner,
+    // whose processing fees the platform pays (tests/integration/proof-owner.ts); a real
+    // owner's non-zero fee is seen at the K9Coach rebuild (app-business-core #846).
+    expect(settled.fee).toBeGreaterThanOrEqual(0);
     expect(settled.net).toBe(2500 - settled.fee!);
-    say(`request settled: gross 2500, Stripe fee ${settled.fee}, net ${settled.net}`);
+    say(`request settled from Stripe's balance entry: gross 2500, Stripe fee ${settled.fee}, net ${settled.net}`);
     say("passed");
-  });
+  }, 300_000); // a new test owner may take Stripe up to three minutes to check (proof-owner.ts)
 });

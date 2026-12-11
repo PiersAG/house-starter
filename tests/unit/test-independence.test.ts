@@ -42,6 +42,8 @@ const FIXED_ACCOUNTS: Record<string, string> = {
 const POLLING: Record<string, string> = {
   "tests/integration/billing-grace.test.ts":
     "waits between polls of the payment provider's test clock and event list; each loop checks the state it waits for",
+  "tests/integration/proof-owner.ts":
+    "waits between reads of the proof's new test owner at the payment provider; each loop checks whether it is ready, with a three-minute limit",
 };
 
 function files(dir: string): string[] {
