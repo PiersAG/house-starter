@@ -12,7 +12,8 @@ import type { AppDatabase } from "@/lib/users";
 import { CommsRefusal, optionalEmail, requireBody, requireName } from "@/lib/comms/input";
 import { issueLink, linkPath, removeThreadLinks, resolveLink } from "@/lib/comms/links";
 import { addMessage, createThread, deleteThread, getThread, listMessages, markRead } from "@/lib/comms/threads";
-import { noticeChannels, ownerEmail, readPrefs, senderName, type Mailer } from "@/lib/comms/notify";
+import { noticeChannels, ownerEmail, quietHoldSeconds, readPrefs, senderName, type Mailer, type NoticePrefs } from "@/lib/comms/notify";
+import { jobsConfig } from "@/config/jobs";
 import type { Message, MessageThread } from "@/lib/schema";
 
 export { CommsRefusal } from "@/lib/comms/input";
@@ -21,7 +22,8 @@ export { CommsRefusal } from "@/lib/comms/input";
 export const CLIENT_SCOPED_KEYS = ["comms.notify_channels", "comms.reminders_enabled", "comms.quiet_hours"] as const;
 
 /** What happened to the email a write could send. */
-export type Emailed = "sent" | "not_sent" | "failed";
+/** "held": inside the person's quiet hours, queued to be emailed when they end (issue 786). */
+export type Emailed = "sent" | "held" | "not_sent" | "failed";
 
 export interface Workspace {
   catalog: AppDatabase;
@@ -49,19 +51,29 @@ async function threadOr404(tenant: AppDatabase, id: string): Promise<MessageThre
   return thread;
 }
 
+/**
+ * Inside quiet hours, the seconds to hold a message notice's email (issue 786, C8): with the
+ * background queue on it is sent when the window ends; with it off it is not sent (as before).
+ */
+function holdFor(prefs: NoticePrefs, now: Date): number | null {
+  return jobsConfig.enabled ? quietHoldSeconds("message", prefs, now) : null;
+}
+
 /** Email the client that the owner wrote, when their preferences allow it (C8). */
 async function noticeToClient(w: Workspace, thread: MessageThread): Promise<Emailed> {
   if (!thread.clientEmail) return "not_sent";
-  const channels = noticeChannels("message", await readPrefs(stores(w), thread.id), w.now ?? new Date());
-  if (!channels.has("email")) return "not_sent";
+  const now = w.now ?? new Date();
+  const prefs = await readPrefs(stores(w), thread.id);
+  const hold = holdFor(prefs, now);
+  if (!noticeChannels("message", prefs, now).has("email") && hold === null) return "not_sent";
   try {
     const token = await issueLink(w.catalog, w.tenantId, "thread", thread.id);
-    await w.mailer.sendClientNotice(thread.clientEmail, {
-      appName: w.appName,
-      fromName: await senderName(w.tenant, w.appName),
-      url: `${w.origin}${linkPath(token)}`,
-    });
-    return "sent";
+    await w.mailer.sendClientNotice(
+      thread.clientEmail,
+      { appName: w.appName, fromName: await senderName(w.tenant, w.appName), url: `${w.origin}${linkPath(token)}` },
+      hold === null ? undefined : { delaySeconds: hold },
+    );
+    return hold === null ? "sent" : "held";
   } catch (err) {
     await w.report("comms: the client's notice email could not be sent", err);
     return "failed";
@@ -70,13 +82,19 @@ async function noticeToClient(w: Workspace, thread: MessageThread): Promise<Emai
 
 /** Email the owner that a client wrote, when the owner's own preferences allow it (C8). */
 async function noticeToOwner(w: Workspace, thread: MessageThread): Promise<Emailed> {
-  const channels = noticeChannels("message", await readPrefs(stores(w)), w.now ?? new Date());
-  if (!channels.has("email")) return "not_sent";
+  const now = w.now ?? new Date();
+  const prefs = await readPrefs(stores(w));
+  const hold = holdFor(prefs, now);
+  if (!noticeChannels("message", prefs, now).has("email") && hold === null) return "not_sent";
   const to = await ownerEmail(w.catalog, w.tenantId);
   if (!to) return "not_sent";
   try {
-    await w.mailer.sendOwnerNotice(to, { appName: w.appName, clientName: thread.clientName, url: `${w.origin}/dashboard/messages` });
-    return "sent";
+    await w.mailer.sendOwnerNotice(
+      to,
+      { appName: w.appName, clientName: thread.clientName, url: `${w.origin}/dashboard/messages` },
+      hold === null ? undefined : { delaySeconds: hold },
+    );
+    return hold === null ? "sent" : "held";
   } catch (err) {
     await w.report("comms: the owner's notice email could not be sent", err);
     return "failed";

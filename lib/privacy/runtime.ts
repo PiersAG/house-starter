@@ -7,6 +7,7 @@ import "server-only";
 
 import { getDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email/send";
+import { queueEmail } from "@/lib/jobs/email";
 import {
   deletionCompletedTemplate,
   deletionRequestedTemplate,
@@ -46,10 +47,10 @@ export function longDate(d: Date): string {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-/** The "we have received your request" email. Never throws. */
+/** The "we have received your request" email, through the background queue (issue 786). Never throws. */
 export async function sendDeletionRequested(email: string, deletionDueAt: Date): Promise<void> {
   try {
-    await sendEmail(email, deletionRequestedTemplate, { eraseOn: longDate(deletionDueAt) });
+    await queueEmail(email, deletionRequestedTemplate, { eraseOn: longDate(deletionDueAt) });
   } catch (e) {
     console.error("privacy: the deletion-request email failed", e instanceof Error ? e.message : e);
   }

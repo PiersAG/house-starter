@@ -214,6 +214,11 @@ export const ROUTE_EXCLUSIONS: { prefix: string; reason: string }[] = [
       "the daily retention job, called by Vercel's scheduler with CRON_SECRET, never by a browser session; GET only, answers counts, never tenant data (issue 722)",
   },
   {
+    prefix: "/api/cron/jobs",
+    reason:
+      "the background job queue's daily sweep, called by Vercel's scheduler with CRON_SECRET, never by a browser session; GET only, answers counts, never tenant data (issue 786)",
+  },
+  {
     prefix: "/api/email/events",
     reason:
       "the email provider's delivery reports, called by the provider's servers with a signature checked against EMAIL_EVENTS_SECRET, never by a browser session; records delivery counts, returns no tenant data (issue 757)",

@@ -7,7 +7,7 @@
 // script input).
 
 import { describe, expect, it } from "vitest";
-import { insideQuietHours, noticeChannels, readChannels, readQuietHours, type NoticePrefs } from "@/lib/comms/notify";
+import { insideQuietHours, noticeChannels, quietHoldSeconds, readChannels, readQuietHours, secondsUntilQuietEnds, type NoticePrefs } from "@/lib/comms/notify";
 import { cleanName, requireBody } from "@/lib/comms/input";
 import { commsClientNoticeTemplate, commsOwnerNoticeTemplate } from "@/lib/email/templates/comms";
 import { contactBody, threadBody } from "@/lib/comms/client-page";
@@ -17,6 +17,25 @@ const LATE = new Date("2026-12-10T22:30:00Z");
 const BASE: NoticePrefs = { directMessaging: true, bookingConfirmations: true, remindersEnabled: false, channels: ["in_app", "email"], quietHours: null };
 const QUIET = { start: "21:00", end: "07:00", timeZone: "Europe/London" };
 const set = (s: Set<string>) => [...s].sort();
+
+describe("quiet hours hold an email rather than drop it (issue 786)", () => {
+  it("holds a message notice until the window ends, in the person's time zone, across midnight", () => {
+    const prefs = { ...BASE, quietHours: QUIET };
+    // 22:30 London → 07:00 is 8.5 hours away.
+    expect(quietHoldSeconds("message", prefs, LATE)).toBe(8.5 * 3600);
+    expect(secondsUntilQuietEnds(QUIET, new Date("2026-12-11T06:59:00Z"))).toBe(60);
+    expect(quietHoldSeconds("message", prefs, NOON)).toBeNull(); // not quiet: sent now
+  });
+
+  it("holds nothing that would not be emailed anyway, and never a confirmation", () => {
+    const prefs = { ...BASE, quietHours: QUIET };
+    expect(quietHoldSeconds("message", { ...prefs, channels: ["in_app"] }, LATE)).toBeNull();
+    expect(quietHoldSeconds("message", { ...prefs, directMessaging: false }, LATE)).toBeNull();
+    expect(quietHoldSeconds("reminder", prefs, LATE)).toBeNull(); // reminders off
+    expect(quietHoldSeconds("reminder", { ...prefs, remindersEnabled: true }, LATE)).toBe(8.5 * 3600);
+    expect(quietHoldSeconds("confirmation", prefs, LATE)).toBeNull();
+  });
+});
 
 describe("noticeChannels", () => {
   it("a message follows the person's channels; in-app is always on", () => {

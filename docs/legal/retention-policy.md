@@ -46,6 +46,7 @@ Produced from config/personal-data.ts. The retention job (lib/privacy/retention-
 - messageThreads (Your own data): While your account is open, or until you delete the conversation. On account deletion: the account's own database is wiped and removed.
 - messages (Your own data): While your account is open, or until you delete the conversation. On account deletion: the account's own database is wiped and removed.
 - messageLinks (Messaging service records): While your account is open, or until you delete the conversation. On account deletion: deleted.
+- jobs (Messages waiting to be sent): 30 days. Rows older than 30 days are deleted. On account deletion: deleted.
 
 ## Account deletion
 

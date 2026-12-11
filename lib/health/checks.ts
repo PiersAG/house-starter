@@ -50,6 +50,11 @@ export interface HealthDeps {
    * nothing else breaks. Optional: absent, or switched off → no check.
    */
   errorTracking?: () => { on: false } | { on: true; ok: boolean; detail: string };
+  /**
+   * Background jobs (#786): failures for good over the spike limit, or a job waiting more
+   * than a day past its time. Optional: absent, or null (the queue is off) → no check.
+   */
+  jobsHealth?: () => Promise<{ ok: boolean; detail: string } | null>;
   now: () => number;
   env: NodeJS.ProcessEnv;
 }
@@ -130,6 +135,21 @@ export async function assembleHealth(deps: HealthDeps): Promise<HealthReport> {
   if (deps.errorTracking) {
     const et = deps.errorTracking();
     if (et.on) checks.push({ name: "error_tracking", ok: et.ok, critical: false, detail: et.detail });
+  }
+
+  // Background jobs (#786) — critical. A spike of jobs failing for good (emails, password
+  // resets, notices not reaching people), or a job left waiting a day past its time (nothing
+  // runs the queue), answers 503 so the external prober raises the alert (Matt Murphy #176:
+  // "alert when a failure spikes"). A read that throws is not a finding.
+  if (deps.jobsHealth) {
+    let jobsState: { ok: boolean; detail: string } | null = null;
+    try {
+      jobsState = await deps.jobsHealth();
+    } catch (e) {
+      console.error("[health] jobs check threw", e instanceof Error ? e.message : e);
+      jobsState = null;
+    }
+    if (jobsState) checks.push({ name: "jobs", ok: jobsState.ok, critical: true, detail: jobsState.detail });
   }
 
   // Recent error rate — informational only. Its failure must not flip a

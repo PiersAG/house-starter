@@ -14,6 +14,7 @@
 //   • kernel flags (auth, subscription_billing, settings, nav) → rewrites config/kernel.ts
 //   • the per-app switch `subscription_active` → rewrites config/billing.ts
 //   • the per-app switch `error_tracking` → rewrites config/error-tracking.ts
+//   • the per-app switch `background_jobs` → rewrites config/jobs.ts
 //
 // subscription_active is NOT a kernel flag and NOT a capability flag: it is the
 // per-app ACTIVE state of a kernel part (capability-model-spec §2.1). The kernel
@@ -45,6 +46,13 @@ const PER_APP_SWITCHES = {
   error_tracking: {
     file: "config/error-tracking.ts",
     record: "errorTrackingConfig",
+    key: "enabled",
+  },
+  // The background job queue (app-business-core issue 786). On: work after the answer,
+  // retried; off: every job runs inside the request.
+  background_jobs: {
+    file: "config/jobs.ts",
+    record: "jobsConfig",
     key: "enabled",
   },
 };

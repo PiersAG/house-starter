@@ -20,7 +20,7 @@
       "scrub": true
     },
     "CRON_SECRET": {
-      "readers": ["app/api/cron/retention/route.ts"],
+      "readers": ["app/api/cron/retention/route.ts", "app/api/cron/jobs/route.ts"],
       "scrub": true
     },
     "MFA_ENCRYPTION_KEY": {

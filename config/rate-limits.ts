@@ -120,6 +120,16 @@ export const ROUTE_LIMITS = {
   // The daily retention job (app-business-core issue 722): Vercel's scheduler calls
   // it once a day with CRON_SECRET; a few a minute is already far more than enough.
   "jobs.retention": { perClient: { limit: 5, windowSeconds: 60 }, public: true },
+  // The background job queue's daily sweep (app-business-core issue 786): Vercel's scheduler
+  // calls it once a day with CRON_SECRET, like the retention job.
+  "jobs.run": { perClient: { limit: 5, windowSeconds: 60 }, public: true },
+  // A signed-in person reading one of their own jobs' state (issue 786): a page may check a
+  // few times while an export runs.
+  "jobs.status": {
+    perClient: { limit: 60, windowSeconds: 60 },
+    perAccount: { limit: 60, windowSeconds: 60 },
+    public: false,
+  },
   // The email provider's delivery reports (app-business-core issue 757): one per
   // message sent, delivered or bounced, from the provider's own servers.
   "email.events": { perClient: { limit: 600, windowSeconds: 60 }, public: true },

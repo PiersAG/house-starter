@@ -15,7 +15,8 @@
 import "server-only";
 
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { sendEmail, type EmailTemplate } from "@/lib/email/send";
+import type { EmailTemplate } from "@/lib/email/send";
+import { queueEmail } from "@/lib/jobs/email";
 import { html, safeUrl } from "@/lib/email/templates/html";
 import { renderLayout } from "@/lib/email/templates/layout";
 
@@ -105,10 +106,14 @@ export const newSignInTemplate: EmailTemplate<NewSignInData> = {
   },
 };
 
-/** Send the new sign-in email. Never throws: a failed send must not fail the sign-in. */
+/**
+ * Send the new sign-in email. Never throws: a failed send must not fail the sign-in. Through
+ * the background queue (app-business-core issue 786): sent after the sign-in has answered,
+ * and tried again if the provider fails; the sign-out link is sealed in the job's payload.
+ */
 export async function sendNewSignInEmail(to: string, data: NewSignInData): Promise<boolean> {
   try {
-    await sendEmail(to, newSignInTemplate, data);
+    await queueEmail(to, newSignInTemplate, data);
     return true;
   } catch (error) {
     console.error("sign-in alert: the new sign-in email could not be sent", error);

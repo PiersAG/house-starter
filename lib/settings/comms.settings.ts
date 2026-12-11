@@ -56,7 +56,7 @@ export const commsSettings: SettingDefinition[] = [
     functionalGroup: "Notifications",
     label: "Reminders",
     description:
-      "Opt-in reminders. Off by default; a client preference. Nothing sends a reminder until the job queue exists (app-business-core #786).",
+      "Opt-in reminders. Off by default; a client preference. Nothing sends a reminder until booking exists (app-business-core #371); it will send them through the background queue (#786).",
     valueType: "boolean",
     factoryDefault: false,
     clientScoped: true,
@@ -68,7 +68,7 @@ export const commsSettings: SettingDefinition[] = [
     functionalGroup: "Notifications",
     label: "Quiet hours",
     description:
-      "A window in which non-critical notifications are not emailed (the message waits on the client's page): {\"start\":\"21:00\",\"end\":\"07:00\",\"timeZone\":\"Europe/London\"}. A client preference; none by default.",
+      "A window in which non-critical notifications are not emailed: the email is held and sent when the window ends (the message waits on the client's page): {\"start\":\"21:00\",\"end\":\"07:00\",\"timeZone\":\"Europe/London\"}. A client preference; none by default.",
     valueType: "json",
     factoryDefault: null,
     clientScoped: true,

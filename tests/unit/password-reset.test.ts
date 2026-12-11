@@ -15,6 +15,7 @@ import { createUser, type AppDatabase } from "@/lib/users";
 import { verifyPassword } from "@/lib/password";
 import { passwordResetTokens } from "@/lib/schema";
 import { clearCapturedEmails, getCapturedEmails } from "@/lib/email/send";
+import { runDueJobs } from "@/lib/jobs/runner";
 import {
   PasswordResetError,
   RESET_REQUEST_WINDOW_SECONDS,
@@ -39,6 +40,16 @@ async function freshDb(): Promise<{ client: Client; db: AppDatabase }> {
   return { client: c, db: drizzle(c) as AppDatabase };
 }
 
+/**
+ * The emails sent so far. The reset email goes through the background queue (issue 786):
+ * with the queue on, run it first, as the after-work of the request would; with it off the
+ * email was sent inside the call already (the jobs-matrix runs this file both ways).
+ */
+async function sent() {
+  await runDueJobs(db);
+  return getCapturedEmails();
+}
+
 async function seedUser(email = "user@example.com"): Promise<string> {
   const u = await createUser(db, { email, passwordHash: "placeholder-hash" });
   return u.id;
@@ -48,6 +59,8 @@ beforeEach(async () => {
   ({ client, db } = await freshDb());
   clearCapturedEmails();
   process.env.EMAIL_SEND_MODE = "log";
+  // Seals the queued email's payload (lib/jobs/seal.ts): a throwaway test key.
+  process.env.MFA_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -64,6 +77,7 @@ function securityEvents(): Array<Record<string, unknown>> {
 afterEach(() => {
   client.close();
   delete process.env.EMAIL_SEND_MODE;
+  delete process.env.MFA_ENCRYPTION_KEY;
   vi.restoreAllMocks();
 });
 
@@ -191,7 +205,7 @@ describe("requestPasswordReset — send + no account enumeration", () => {
     expect(rows).toHaveLength(1);
 
     // ...and an email was sent via the send path (captured in log mode).
-    const captured = getCapturedEmails();
+    const captured = await sent();
     expect(captured).toHaveLength(1);
     expect(captured[0].to).toBe("known@example.com");
     expect(captured[0].template).toBe("reset-password");
@@ -203,7 +217,7 @@ describe("requestPasswordReset — send + no account enumeration", () => {
       baseUrl: "https://app.example.com",
     });
     expect(await db.select().from(passwordResetTokens).all()).toHaveLength(0);
-    expect(getCapturedEmails()).toHaveLength(0);
+    expect(await sent()).toHaveLength(0);
   });
 });
 
@@ -230,7 +244,7 @@ describe("#515 password-reset hardening", () => {
   it("the reset email states the 15-minute expiry", async () => {
     await seedUser("known@example.com");
     await requestPasswordReset(db, "known@example.com", BASE);
-    const [mail] = getCapturedEmails();
+    const [mail] = await sent();
     expect(mail.html).toContain("expires in 15 minutes");
     expect(mail.html).not.toContain("one hour");
   });
@@ -246,7 +260,7 @@ describe("#515 password-reset hardening", () => {
         requestPasswordReset(db, "known@example.com", BASE, new Date(t0.getTime() + i * 60_000)),
       ).resolves.toBeUndefined();
     }
-    expect(getCapturedEmails()).toHaveLength(3);
+    expect(await sent()).toHaveLength(3);
     expect(await countRecentResetRequests(db, userId, new Date(t0.getTime() + 4 * 60_000))).toBe(3);
     const limited = securityEvents().filter((e) => e.security_event === "password_reset_request_limited");
     expect(limited).toHaveLength(1);
@@ -261,7 +275,7 @@ describe("#515 password-reset hardening", () => {
       await consumePasswordResetToken(db, token, new Date(t0.getTime() + i * 1000));
     }
     await requestPasswordReset(db, "known@example.com", BASE, new Date(t0.getTime() + 10_000));
-    expect(getCapturedEmails()).toHaveLength(0);
+    expect(await sent()).toHaveLength(0);
   });
 
   it("the per-email budget comes back once the hour has passed", async () => {
@@ -269,14 +283,14 @@ describe("#515 password-reset hardening", () => {
     const t0 = new Date("2026-11-01T09:00:00Z");
     for (let i = 0; i < 3; i++) await requestPasswordReset(db, "known@example.com", BASE, t0);
     await requestPasswordReset(db, "known@example.com", BASE, new Date(t0.getTime() + 30 * 60_000));
-    expect(getCapturedEmails()).toHaveLength(3);
+    expect(await sent()).toHaveLength(3);
     await requestPasswordReset(
       db,
       "known@example.com",
       BASE,
       new Date(t0.getTime() + (RESET_REQUEST_WINDOW_SECONDS + 1) * 1000),
     );
-    expect(getCapturedEmails()).toHaveLength(4);
+    expect(await sent()).toHaveLength(4);
   });
 
   it("the per-email limit is per account: another account is unaffected", async () => {
@@ -285,7 +299,7 @@ describe("#515 password-reset hardening", () => {
     const t0 = new Date("2026-11-01T09:00:00Z");
     for (let i = 0; i < 4; i++) await requestPasswordReset(db, "a@example.com", BASE, t0);
     await requestPasswordReset(db, "b@example.com", BASE, t0);
-    expect(getCapturedEmails().map((m) => m.to)).toEqual([
+    expect((await sent()).map((m) => m.to)).toEqual([
       "a@example.com",
       "a@example.com",
       "a@example.com",
@@ -329,7 +343,7 @@ describe("#515 password-reset hardening", () => {
     const now = new Date("2026-11-01T09:00:00Z");
     await requestPasswordReset(db, "known@example.com", BASE, now);
     await requestPasswordReset(db, "ghost@example.com", BASE, now);
-    const [mail] = getCapturedEmails();
+    const [mail] = await sent();
     const token = new URL(mail.html.match(/https:\/\/app\.example\.com\/reset-password\?token=[^"\s<]+/)![0])
       .searchParams.get("token")!;
     await resetPassword(db, token, "a brand new strong password", now);

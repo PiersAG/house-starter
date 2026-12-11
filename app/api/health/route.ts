@@ -18,6 +18,7 @@ import { catalogDb } from "@/lib/catalog";
 import { deletionsOverdue } from "@/lib/privacy/retention-job";
 import { pingDatabase } from "@/lib/health/db-ping";
 import { emailHealth } from "@/lib/email/health";
+import { jobsHealth } from "@/lib/jobs/runner";
 import { errorCountSince } from "@/lib/observability/error-log";
 import { errorTrackingStatus } from "@/lib/observability/sentry-dsn";
 import { slowRequestCountSince, slowRequestMs } from "@/lib/observability/log";
@@ -61,6 +62,8 @@ export const GET = withRequestLog("/api/health", withRouteLimit("public.health",
     emailHealth: () => emailHealth(catalogDb),
     // Error tracking switched on but not connected (issue 761): a non-critical check.
     errorTracking: () => errorTrackingStatus(),
+    // Background jobs failing for good, or not being run (issue 786); nothing when the queue is off.
+    jobsHealth: () => jobsHealth(catalogDb),
     now: () => Date.now(),
     env: process.env,
   });

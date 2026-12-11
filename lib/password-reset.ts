@@ -23,7 +23,7 @@ import { passwordResetTokens, users } from "@/lib/schema";
 import { getUserByEmail, type AppDatabase } from "@/lib/users";
 import { hashPassword, validatePasswordStrength } from "@/lib/password";
 import { breachedPasswordError } from "@/lib/password-breach";
-import { sendEmail } from "@/lib/email/send";
+import { queueEmail } from "@/lib/jobs/email";
 import { resetPasswordTemplate } from "@/lib/email/templates/reset-password";
 import { logSecurityEvent } from "@/lib/security-log";
 
@@ -238,8 +238,8 @@ export async function requestPasswordReset(
   const { token } = await createPasswordResetToken(db, user.id, now);
   logSecurityEvent("password_reset_requested", { knownAccount: true, userId: user.id }, now);
   const resetUrl = `${options.baseUrl}/reset-password?token=${encodeURIComponent(token)}`;
-  await sendEmail(user.email, resetPasswordTemplate, {
-    resetUrl,
-    appName: options.appName,
-  });
+  // Through the background queue (app-business-core issue 786): the request answers at
+  // once, the same for a known and an unknown address, and a failed send is tried again.
+  // The job's payload holds the link sealed (lib/jobs/seal.ts).
+  await queueEmail(user.email, resetPasswordTemplate, { resetUrl, appName: options.appName }, { db, userId: user.id });
 }
