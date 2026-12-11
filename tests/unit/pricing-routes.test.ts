@@ -104,6 +104,17 @@ describe.runIf(active)("checkout with the pricing options (issue 379)", () => {
     expect(holder.checkout).not.toHaveBeenCalled();
   });
 
+  it("only the plan fields are read: any other field, or a large body, is refused before Stripe (#448)", async () => {
+    holder.switches.tiers = true;
+    for (const body of [{ tier: "solo", priceId: "price_cheap" }, { tier: "solo", plan: "enterprise" }, { value: "x".repeat(2000) }]) {
+      const res = await checkoutPOST(post("checkout", body));
+      expect([400, 413]).toContain(res.status);
+    }
+    expect((await portalPOST(post("portal", { flow: "change_plan", subscription: "sub_someone_else" }))).status).toBe(400);
+    expect(holder.checkout).not.toHaveBeenCalled();
+    expect(holder.portal).not.toHaveBeenCalled();
+  });
+
   it("yearly on: the yearly price", async () => {
     holder.switches.yearly = true;
     expect((await checkoutPOST(post("checkout", { interval: "year" }))).status).toBe(200);

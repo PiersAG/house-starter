@@ -234,3 +234,34 @@ export function missingPrices(ctx: PricingContext = appPricing()): string[] {
   }
   return wanted.filter((key) => !priceIds[key]);
 }
+
+/** The largest plan body either billing route reads; a plan choice is a few dozen bytes. */
+export const MAX_PLAN_BODY = 1024;
+
+export type BodyRead<T> = { ok: true; value: T } | { ok: false; status: 400 | 413; error: string };
+
+/**
+ * Reads a billing route's optional JSON body, keeping only the fields named and refusing
+ * anything else (over-posting, app-business-core #448): no body is `{}`; a body that is
+ * not one JSON object, holds another field, or is too large is refused before any
+ * database read or Stripe call.
+ */
+export function readPlanBody<K extends string>(raw: string, allowed: readonly K[]): BodyRead<Partial<Record<K, unknown>>> {
+  if (raw.length > MAX_PLAN_BODY) return { ok: false, status: 413, error: "Request too large." };
+  if (!raw.trim()) return { ok: true, value: {} };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, status: 400, error: "Choose a plan." };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, status: 400, error: "Choose a plan." };
+  }
+  const value: Partial<Record<K, unknown>> = {};
+  for (const [key, field] of Object.entries(parsed)) {
+    if (!(allowed as readonly string[]).includes(key)) return { ok: false, status: 400, error: "Choose a plan." };
+    value[key as K] = field;
+  }
+  return { ok: true, value };
+}

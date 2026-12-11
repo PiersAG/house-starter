@@ -32,7 +32,7 @@ import { serviceFailure } from "@/lib/observability/service-failure";
 import { catalogDb } from "@/lib/catalog";
 import { accessMessage, checkSensitiveAccess } from "@/lib/session/guard";
 import { withRequestLog } from "@/lib/observability/with-request-log";
-import { checkoutPricingParams, choosePrice, type PlanChoice } from "@/lib/pricing/options";
+import { checkoutPricingParams, choosePrice, readPlanBody, type PlanChoice } from "@/lib/pricing/options";
 
 import { withRouteLimit } from "@/lib/abuse/route-limit";
 import { sessionAccount } from "@/lib/abuse/session-account";
@@ -70,17 +70,10 @@ async function handlePOST(request: Request): Promise<Response> {
     );
   }
 
-  let choice: PlanChoice = {};
-  const raw = await request.text();
-  if (raw.trim()) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
-      choice = parsed as PlanChoice;
-    } catch {
-      return NextResponse.json({ error: "Choose a plan." }, { status: 400 });
-    }
-  }
+  // Only `tier` and `interval` are read; any other field is refused (#448).
+  const body = readPlanBody(await request.text(), ["tier", "interval"] as const);
+  if (!body.ok) return NextResponse.json({ error: body.error }, { status: body.status });
+  const choice: PlanChoice = body.value;
   const chosen = choosePrice(choice, request.headers.get("x-vercel-ip-country"));
   if (!chosen.ok) return NextResponse.json({ error: chosen.error }, { status: chosen.status });
   const priceId = chosen.priceId;

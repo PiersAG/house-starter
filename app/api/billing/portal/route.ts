@@ -28,6 +28,7 @@ import { serviceFailure } from "@/lib/observability/service-failure";
 import { accessMessage, checkSensitiveAccess } from "@/lib/session/guard";
 import { withRequestLog } from "@/lib/observability/with-request-log";
 import { pricingSwitches } from "@/config/pricing";
+import { readPlanBody } from "@/lib/pricing/options";
 
 import { withRouteLimit } from "@/lib/abuse/route-limit";
 import { sessionAccount } from "@/lib/abuse/session-account";
@@ -64,20 +65,14 @@ async function handlePOST(request: Request): Promise<Response> {
     );
   }
 
-  let changePlan = false;
-  const raw = await request.text();
-  if (raw.trim()) {
-    let flow: unknown;
-    try {
-      flow = (JSON.parse(raw) as { flow?: unknown } | null)?.flow;
-    } catch {
-      return NextResponse.json({ error: "Unknown billing page." }, { status: 400 });
-    }
-    if (flow !== undefined && flow !== "change_plan") {
-      return NextResponse.json({ error: "Unknown billing page." }, { status: 400 });
-    }
-    changePlan = flow === "change_plan";
+  // Only `flow` is read; any other field is refused (#448).
+  const body = readPlanBody(await request.text(), ["flow"] as const);
+  if (!body.ok) return NextResponse.json({ error: "Unknown billing page." }, { status: body.status });
+  const flow = body.value.flow;
+  if (flow !== undefined && flow !== "change_plan") {
+    return NextResponse.json({ error: "Unknown billing page." }, { status: 400 });
   }
+  const changePlan = flow === "change_plan";
   // OFF is enforced here, not only by hiding the button: no tiers, no change-plan page.
   if (changePlan && !pricingSwitches.tiers) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });

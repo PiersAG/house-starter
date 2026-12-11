@@ -51,21 +51,24 @@ function concrete(path: string): string {
   return path.replace("[key]", "core.app_name").replace(/\[[^\]]+\]/g, "probe");
 }
 
-// Not probed here, with the reason: the two billing routes read no request body
-// at all (nothing to over-post or malform) and call Stripe straight away, which
-// this environment has no real key for, so every request is a Stripe error. The
-// webhook, which does read a body, is probed.
-const NOT_PROBED = ["/api/billing/checkout", "/api/billing/portal"];
+// The two billing routes read an optional plan body since app-business-core #379
+// (lib/pricing/options.ts readPlanBody): one JSON object holding only `tier` and
+// `interval` (checkout) or `flow` (portal). Every malformed or over-posted body is
+// refused there, before any database read or Stripe call, so they are probed like
+// every other write route.
+const BILLING_ROUTES = ["/api/billing/checkout", "/api/billing/portal"];
 
 const WRITE_ROUTES = discoverAllRoutes(appDir()).filter(
-  (r) => r.kind === "api" && isWritable(r) && !NOT_PROBED.includes(r.path),
+  (r) => r.kind === "api" && isWritable(r),
 );
 
 test.describe("malformed and over-posted requests (#448, #442)", () => {
-  test("the routes left out read no body (checked, not assumed)", () => {
-    for (const path of NOT_PROBED) {
-      const src = readFileSync(join(appDir(), path.replace(/^\//, "").replace(/^api/, "api"), "route.ts"), "utf8");
-      expect(src, path).not.toMatch(/\.(json|formData|text|arrayBuffer)\(\)/);
+  test("the billing routes are probed, and refuse any field but their plan fields", () => {
+    expect(WRITE_ROUTES.map((r) => r.path)).toEqual(expect.arrayContaining(BILLING_ROUTES));
+    for (const path of BILLING_ROUTES) {
+      const src = readFileSync(join(appDir(), path.replace(/^\//, ""), "route.ts"), "utf8");
+      expect(src, path).toMatch(/readPlanBody\(await request\.text\(\), \[/);
+      expect(src, path).not.toMatch(/\.(json|formData|arrayBuffer)\(\)/);
     }
   });
 
