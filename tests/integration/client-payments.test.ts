@@ -28,7 +28,7 @@ import Stripe from "stripe";
 import { drizzle } from "drizzle-orm/libsql";
 import { createMigrationDatabase, runMigrations } from "@/lib/migrate";
 import type { AppDatabase } from "@/lib/users";
-import { ensureProofOwner } from "./proof-owner";
+import { ensureProofOwner, waitForBreakdown } from "./proof-owner";
 
 const PROOF = process.env.CLIENT_PAYMENTS_PROOF === "1";
 const RAW_KEY = process.env.STRIPE_TEST_SECRET_KEY ?? "";
@@ -72,14 +72,19 @@ describe.skipIf(!REAL_KEY)("an owner's payout account on real Stripe test mode, 
           confirm: true,
           automatic_payment_methods: { enabled: true, allow_redirects: "never" },
           metadata: { purpose: "house-starter owner check" },
-          expand: ["latest_charge.balance_transaction"],
         },
         { stripeAccount: owner.id },
       );
       expect(pi.status).toBe("succeeded");
-      const bt = (pi.latest_charge as Stripe.Charge).balance_transaction as Stripe.BalanceTransaction;
-      console.log(`client payments check: a test card payment on the owner was taken, gross ${bt.amount}, Stripe fee ${bt.fee}, net ${bt.net}`);
-      expect(bt.fee).toBeGreaterThan(0);
+      // Read back through the app's own call, as its payment handler does.
+      process.env.STRIPE_SECRET_KEY = RAW_KEY;
+      const { stripeCalls } = await import("@/lib/payments/stripe-calls");
+      const { breakdown, waitedMs } = await waitForBreakdown(() => stripeCalls.paymentBreakdown(owner.id, pi.id));
+      console.log(
+        `client payments check: a test card payment on the owner was taken and read back through the app's own call ` +
+          `after ${waitedMs}ms: ${breakdown ? `gross ${breakdown.gross}, Stripe fee ${breakdown.fee}, net ${breakdown.net}` : "no fee record from Stripe"}`,
+      );
+      expect(breakdown?.fee).toBeGreaterThan(0);
     } finally {
       await raw.accounts.del(made.id);
     }

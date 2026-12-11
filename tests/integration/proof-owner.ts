@@ -27,6 +27,20 @@ const POLL_MS = 3_000;
 
 const ready = (a: Stripe.Account) => a.charges_enabled && a.payouts_enabled;
 
+/**
+ * Stripe's fee record for a payment, read with `read` until it is there (Stripe may write
+ * a connected account's balance entry a moment after the payment), for at most 30s.
+ */
+export async function waitForBreakdown<T>(read: () => Promise<T | null>): Promise<{ breakdown: T | null; waitedMs: number }> {
+  const start = Date.now();
+  for (;;) {
+    const breakdown = await read();
+    const waitedMs = Date.now() - start;
+    if (breakdown || waitedMs > 30_000) return { breakdown, waitedMs };
+    await new Promise((r) => setTimeout(r, 1_000));
+  }
+}
+
 /** What Stripe still asks for on one account, in its own words, for a failure message. */
 export async function stillDue(raw: Stripe, id: string): Promise<string> {
   const v2 = await raw.v2.core.accounts.retrieve(id, { include: ["requirements"] });
