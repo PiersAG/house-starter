@@ -11,8 +11,13 @@
 // with Stripe's test values, it is ready at once. The app's own account request is still
 // made, read back, given its sign-up link and deleted on every run (client-payments.test.ts),
 // and the payment path the proof then walks — price and payment page on the owner's
-// account, a direct card payment there, the app's handler settling it with Stripe's fee —
-// is the same for either kind of account.
+// account, a direct card payment there, the app's handler settling it from Stripe's
+// balance entry — is the same for either kind of account. One difference: Stripe lets
+// the platform run an account only if the platform pays its processing fees (PR #190's
+// runs: "When losses_collector is application, the Connect application must also control
+// fees"; platform pricing, "application_custom", refuses direct charges for a new
+// platform), so this owner's balance entry shows a fee of 0. A real owner's non-zero fee
+// is seen at the K9Coach rebuild (app-business-core #846), where a real owner signs up.
 //
 // One owner is kept and reused (found by its metadata); a new one is made only when none
 // is ready, and a new one that does not become ready is deleted again after its reasons
@@ -21,9 +26,8 @@
 import Stripe from "stripe";
 
 export const PROOF_OWNER_MARK = "house_starter_proof_owner";
-// The kind of owner the mark's value names: the owner is charged the processing fee. An
-// earlier kind (the platform paying the fee, so a fee of 0) is never reused.
-const PROOF_OWNER_KIND = "fees-from-owner";
+// The kind of owner the mark's value names: platform-run, the platform paying its fees.
+const PROOF_OWNER_KIND = "platform-run";
 
 const READY_WAIT_MS = 60_000;
 const POLL_MS = 3_000;
@@ -93,11 +97,8 @@ export async function ensureProofOwner(raw: Stripe, log: (line: string) => void)
     defaults: {
       currency: "gbp",
       profile: { business_url: "https://accessible.stripe.com", product_description: "Test owner for the client payments proof" },
-      // A platform-run account must have the platform control fees ("When losses_collector is
-      // application, the Connect application must also control fees", PR #190's run); with
-      // Stripe's platform pricing ("application_custom") the owner is still charged the
-      // processing fee on each payment, as a real owner is, so the proof sees a real fee.
-      responsibilities: { fees_collector: "application_custom", losses_collector: "application" },
+      // The only kind of platform-run account Stripe accepts direct charges on (see above).
+      responsibilities: { fees_collector: "application", losses_collector: "application" },
     },
     metadata: { [PROOF_OWNER_MARK]: PROOF_OWNER_KIND },
   });
