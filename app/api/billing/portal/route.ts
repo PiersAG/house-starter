@@ -8,6 +8,14 @@
 // A write endpoint, so it needs this session's request token from the app's own
 // origin (lib/csrf.ts, app-business-core issue 353): another website cannot open
 // a customer's billing page in their name.
+//
+// Upgrade and downgrade (app-business-core issue 379, config/pricing.ts): a body of
+// `{ "flow": "change_plan" }` opens Stripe's own change-plan page for the account's
+// subscription (the portal's `subscription_update` flow). Stripe works out the
+// part-month difference, and the webhook stores the new price, which is the account's
+// new tier (lib/pricing/entitlements.ts). The plans offered there are the ones the
+// app's Stripe portal settings list (docs/pricing-options.md). While tiers are off that
+// flow answers 404; with no body the portal opens exactly as before.
 
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -19,6 +27,7 @@ import { verifyCsrf } from "@/lib/csrf";
 import { serviceFailure } from "@/lib/observability/service-failure";
 import { accessMessage, checkSensitiveAccess } from "@/lib/session/guard";
 import { withRequestLog } from "@/lib/observability/with-request-log";
+import { pricingSwitches } from "@/config/pricing";
 
 import { withRouteLimit } from "@/lib/abuse/route-limit";
 import { sessionAccount } from "@/lib/abuse/session-account";
@@ -55,10 +64,36 @@ async function handlePOST(request: Request): Promise<Response> {
     );
   }
 
+  let changePlan = false;
+  const raw = await request.text();
+  if (raw.trim()) {
+    let flow: unknown;
+    try {
+      flow = (JSON.parse(raw) as { flow?: unknown } | null)?.flow;
+    } catch {
+      return NextResponse.json({ error: "Unknown billing page." }, { status: 400 });
+    }
+    if (flow !== undefined && flow !== "change_plan") {
+      return NextResponse.json({ error: "Unknown billing page." }, { status: 400 });
+    }
+    changePlan = flow === "change_plan";
+  }
+  // OFF is enforced here, not only by hiding the button: no tiers, no change-plan page.
+  if (changePlan && !pricingSwitches.tiers) {
+    return NextResponse.json({ error: "Not found." }, { status: 404 });
+  }
+
   const sub = await getSubscriptionByUserId(catalogDb, userId);
   if (!sub?.stripeCustomerId) {
     return NextResponse.json(
       { error: "No billing account found for this user." },
+      { status: 404 },
+    );
+  }
+
+  if (changePlan && !sub.stripeSubscriptionId) {
+    return NextResponse.json(
+      { error: "No subscription to change yet — subscribe first." },
       { status: 404 },
     );
   }
@@ -69,6 +104,14 @@ async function handlePOST(request: Request): Promise<Response> {
     portal = await getStripe().billingPortal.sessions.create({
       customer: sub.stripeCustomerId,
       return_url: `${origin}/dashboard`,
+      ...(changePlan && sub.stripeSubscriptionId
+        ? {
+            flow_data: {
+              type: "subscription_update" as const,
+              subscription_update: { subscription: sub.stripeSubscriptionId },
+            },
+          }
+        : {}),
     });
   } catch (err) {
     // issue 373: a Stripe failure is a plain message plus a support reference, logged.

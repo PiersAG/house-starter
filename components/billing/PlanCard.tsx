@@ -7,13 +7,19 @@
 import { catalogDb } from "@/lib/catalog";
 import { isSubscriptionBillingActive } from "@/lib/billing/routes";
 import { getSubscriptionByUserId } from "@/lib/billing/subscriptions";
-import { describePlan } from "@/lib/plan-status";
+import { describePlan, withChangePlan } from "@/lib/plan-status";
+import { checkoutPlans } from "@/lib/pricing/plans";
+import { PlansDto } from "@/app/reactivate/dto";
+import { pricingSwitches } from "@/config/pricing";
 import { ReactivateActions } from "@/app/reactivate/ReactivateActions";
 
 /** `csrfToken`: this session's request token (lib/csrf.ts), for the pay buttons. */
 export async function PlanCard({ userId, csrfToken }: { userId: string; csrfToken: string }) {
   if (!isSubscriptionBillingActive()) return null;
-  const plan = describePlan(await getSubscriptionByUserId(catalogDb, userId));
+  const plan = withChangePlan(
+    describePlan(await getSubscriptionByUserId(catalogDb, userId)),
+    pricingSwitches.tiers,
+  );
   return (
     <section
       aria-labelledby="plan-heading"
@@ -24,7 +30,7 @@ export async function PlanCard({ userId, csrfToken }: { userId: string; csrfToke
       </h2>
       <p className="mt-1 text-sm text-text-secondary">{plan.detail}</p>
       {plan.actions.length > 0 ? (
-        <ReactivateActions actions={plan.actions} csrfToken={csrfToken} />
+        <ReactivateActions actions={plan.actions} choices={PlansDto.from({ plans: checkoutPlans() })} csrfToken={csrfToken} />
       ) : null}
       <p className="mt-4 text-sm">
         <a

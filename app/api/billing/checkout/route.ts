@@ -12,6 +12,14 @@
 // A write endpoint, so it needs this session's request token from the app's own
 // origin (lib/csrf.ts, app-business-core issue 353): another website cannot start
 // a payment in a customer's name.
+//
+// Pricing options (app-business-core issue 379, config/pricing.ts): the body may name
+// `{ "tier": "<tier>", "interval": "month" | "year" }`. With every option off and no
+// body, the session uses priceIds.default exactly as before. Asking for a tier or the
+// yearly price while that option is off answers 404; with regional prices on, the
+// visitor's country (Vercel's x-vercel-ip-country header) picks its region's price;
+// with promotion codes on, Stripe's payment page shows its code box. The choice is
+// lib/pricing/options.ts choosePrice, never a price id sent by the browser.
 
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -24,6 +32,7 @@ import { serviceFailure } from "@/lib/observability/service-failure";
 import { catalogDb } from "@/lib/catalog";
 import { accessMessage, checkSensitiveAccess } from "@/lib/session/guard";
 import { withRequestLog } from "@/lib/observability/with-request-log";
+import { checkoutPricingParams, choosePrice, type PlanChoice } from "@/lib/pricing/options";
 
 import { withRouteLimit } from "@/lib/abuse/route-limit";
 import { sessionAccount } from "@/lib/abuse/session-account";
@@ -61,7 +70,20 @@ async function handlePOST(request: Request): Promise<Response> {
     );
   }
 
-  const priceId = billingConfig.priceIds.default;
+  let choice: PlanChoice = {};
+  const raw = await request.text();
+  if (raw.trim()) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+      choice = parsed as PlanChoice;
+    } catch {
+      return NextResponse.json({ error: "Choose a plan." }, { status: 400 });
+    }
+  }
+  const chosen = choosePrice(choice, request.headers.get("x-vercel-ip-country"));
+  if (!chosen.ok) return NextResponse.json({ error: chosen.error }, { status: chosen.status });
+  const priceId = chosen.priceId;
   const origin = new URL(request.url).origin;
 
   // stripe-per-app-accounts: tag the session and the subscription with this
@@ -78,6 +100,8 @@ async function handlePOST(request: Request): Promise<Response> {
       payment_method_types: billingConfig.paymentMethods,
       // VAT / sales tax, off until the VAT threshold (issue 523; lib/billing/tax.ts)
       ...checkoutTaxParams(billingConfig.automaticTax),
+      // promotion codes, off unless the app switches them on (issue 379; config/pricing.ts)
+      ...checkoutPricingParams(),
       line_items: [{ price: priceId, quantity: 1 }],
       client_reference_id: userId,
       customer_email: session.user?.email ?? undefined,

@@ -79,6 +79,16 @@ answers with the job's id at once, and the page reads /api/jobs/[id] and sets
 config/jobs.ts maxRunSeconds; work that cannot fit is a CEO decision, not a
 longer limit. A failure that no retry can fix throws PermanentJobError.
 
+# Pricing options are switches, not prices (app-business-core #379; docs/pricing-options.md)
+
+Tiers, yearly prices, promotion codes, credits and regional prices are switches in
+config/pricing.ts, all off in the template. Never invent a price, tier, offer or
+package: they are chosen per app with the CEO in Iterate. A route for a
+capability a tier may not include calls tierRefusal(); an action with a tier
+limit or a credit cost calls usageRefusal() first and recordBillableEvent()
+when it succeeds (lib/pricing/entitlements.ts). The browser never sends a price
+id: the checkout picks it with choosePrice() (lib/pricing/options.ts).
+
 # Changing the database (enforced by tests/unit/migration-changes.test.ts)
 
 A release only ADDS tables, columns or indexes: the code can be rolled back on
