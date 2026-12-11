@@ -11,6 +11,8 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { isSubscriptionBillingActive } from "@/lib/billing/routes";
 import { ReactivateActions } from "@/app/reactivate/ReactivateActions";
+import { checkoutPlans } from "@/lib/pricing/plans";
+import { PlansDto } from "@/app/reactivate/dto";
 import { csrfTokenFor } from "@/lib/csrf";
 
 export const metadata = { title: "Reactivate your subscription" };
@@ -38,7 +40,7 @@ export default async function ReactivatePage() {
         </p>
       </header>
 
-      <ReactivateActions csrfToken={csrfTokenFor(session) ?? ""} />
+      <ReactivateActions choices={PlansDto.from({ plans: checkoutPlans() })} csrfToken={csrfTokenFor(session) ?? ""} />
 
       <p className="mt-8 text-sm text-text-secondary">
         Need to update account preferences instead?{" "}

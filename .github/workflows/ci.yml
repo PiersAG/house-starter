@@ -686,6 +686,48 @@ jobs:
       - name: Unit suite (background_jobs = ${{ matrix.state }})
         run: npm run test
 
+  # PRICING OPTIONS (app-business-core #379): tiers, yearly prices, promotion codes,
+  # credits and regional prices, each a per-app switch in config/pricing.ts, off in the
+  # template. Both states: this job flips all five together; the unit suite also runs
+  # each one on and off alone (tests/unit/pricing-*.test.ts).
+  pricing-matrix:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # Quoted: YAML 1.1 reads bare on/off as booleans.
+        state: ["on", "off"]
+    name: pricing_options = ${{ matrix.state }}
+    steps:
+      # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
+      # watch-only): records every outbound connection this job makes, blocks none.
+      - name: Harden the runner (watch outbound traffic)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Flip the pricing-options switches (throwaway checkout)
+        run: node scripts/set-flag.mjs --flag pricing_options --state ${{ matrix.state }}
+
+      - name: Show resulting pricing posture
+        run: grep -A6 "^export const pricingSwitches" config/pricing.ts
+
+      - name: Type check (pricing_options ${{ matrix.state }})
+        run: npm run type-check
+
+      - name: Unit suite (pricing_options = ${{ matrix.state }})
+        run: npm run test
+
   # ACTIVE, SIGNED-IN SCAN (app-business-core #533; Matt Murphy #223: "ZAP
   # should crawl every page, test every form and probe every API endpoint for
   # injection before the first user"). The factory's planted security scan runs
@@ -928,7 +970,7 @@ jobs:
   # cancelled job is not a pass).
   all-ci-passed:
     name: All CI checks passed
-    needs: [toolchain-guard, ci, capability-matrix, billing-matrix, error-tracking-matrix, jobs-matrix, active-scan, load-test, correctness-gate]
+    needs: [toolchain-guard, ci, capability-matrix, billing-matrix, error-tracking-matrix, jobs-matrix, pricing-matrix, active-scan, load-test, correctness-gate]
     if: always()
     runs-on: ubuntu-24.04
     steps:

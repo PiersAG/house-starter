@@ -5,7 +5,8 @@
 // components/billing/PlanCard.tsx, shown on /dashboard/settings only when this
 // app sells a subscription.
 
-export type PlanAction = "checkout" | "portal";
+// "change_plan" (issue 379): Stripe's change-plan page, offered only with tiers switched on.
+export type PlanAction = "checkout" | "portal" | "change_plan";
 
 export interface PlanRow {
   status: string;
@@ -96,4 +97,14 @@ export function describePlan(
     detail: "Subscribe to keep using the app.",
     actions: ["checkout"],
   };
+}
+
+/**
+ * Adds the change-plan button (issue 379, config/pricing.ts) to a subscribed account's
+ * card when tiers are switched on. Upgrade and downgrade happen on Stripe's own page,
+ * which works out the part-month difference. Nothing changes while tiers are off.
+ */
+export function withChangePlan(view: PlanView, tiersOn: boolean): PlanView {
+  if (!tiersOn || view.kind !== "subscribed" || !view.actions.includes("portal")) return view;
+  return { ...view, actions: [...view.actions, "change_plan"] };
 }
