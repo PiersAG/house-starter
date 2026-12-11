@@ -35,6 +35,23 @@ const RAW_KEY = process.env.STRIPE_TEST_SECRET_KEY ?? "";
 const REAL_KEY = /^sk_test_/.test(RAW_KEY) && !RAW_KEY.includes("ci-") && !RAW_KEY.toLowerCase().includes("dummy");
 const say = (line: string) => console.log(`client payments proof: ${line}`);
 
+// One connected account as the person doing the test sign-up needs to see it: whether
+// payments and payouts are on, whether its details were sent, and what Stripe itself
+// still asks for (its own reason and the items due), so an unfinished sign-up names
+// what is left instead of only "not finished" (AUTO-401-FIX6: the CEO's click-through
+// left …iau5CU with "details not sent" and the proof could not say why).
+function describeAccount(a: Stripe.Account): string {
+  const due = [...new Set([...(a.requirements?.past_due ?? []), ...(a.requirements?.currently_due ?? [])])];
+  const reason = a.requirements?.disabled_reason;
+  return (
+    `…${a.id.slice(-6)} (charges ${a.charges_enabled ? "on" : "off"}, payouts ${a.payouts_enabled ? "on" : "off"}, ` +
+    `details ${a.details_submitted ? "sent" : "not sent"}` +
+    (reason ? `, Stripe's reason: ${reason}` : "") +
+    (due.length ? `, Stripe still asks for: ${due.join(", ")}` : "") +
+    ")"
+  );
+}
+
 describe.skipIf(!REAL_KEY)("an owner's payout account on real Stripe test mode, on every run with the key (#401)", () => {
   it("is made with the app's own request, read back as sign-up still to do, given its sign-up link, and deleted", async () => {
     const raw = new Stripe(RAW_KEY);
@@ -59,6 +76,24 @@ describe.skipIf(!REAL_KEY)("an owner's payout account on real Stripe test mode, 
         `client payments check: an owner's account was made, read back and given its sign-up link on real Stripe ` +
           `(Stripe account "${where}", …${platform.id.slice(-6)}, test mode)`,
       );
+      // Say on every run whether the test owner the proof needs is ready, and if not what
+      // Stripe still asks for, so an unfinished sign-up shows on the pull request, not
+      // first at the proof after the merge. A report only: a pull request needs no owner.
+      const others = (await raw.accounts.list({ limit: 100 })).data.filter((a) => a.id !== made.id);
+      const ready = others.find((a) => a.charges_enabled && a.payouts_enabled);
+      console.log(
+        `client payments check: test owner for the proof ${ready ? `ready (…${ready.id.slice(-6)})` : "NOT ready"}; ` +
+          `connected accounts: ${others.length}${others.length ? ` — ${others.map(describeAccount).join("; ")}` : ""}`,
+      );
+      if (!ready) {
+        // The owner's account is an Accounts v2 account: its own list of what is still due
+        // says what each item is and who must act (the owner, or the platform).
+        for (const a of others) {
+          const v2 = await raw.v2.core.accounts.retrieve(a.id, { include: ["requirements"] });
+          const items = (v2.requirements?.entries ?? []).map((e) => `${e.description} (from ${e.awaiting_action_from})`);
+          console.log(`client payments check: …${a.id.slice(-6)} still due in Stripe: ${items.length ? items.join("; ") : "nothing listed"}`);
+        }
+      }
     } finally {
       await raw.accounts.del(made.id);
     }
@@ -104,9 +139,7 @@ describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () =>
       // sign-up can see at once whether it went to another Stripe account or is unfinished.
       const platform = await raw.accounts.retrieveCurrent();
       const where = platform.settings?.dashboard?.display_name || platform.business_profile?.name || "(no name)";
-      const seen = accounts.data
-        .map((a) => `…${a.id.slice(-6)} (charges ${a.charges_enabled ? "on" : "off"}, payouts ${a.payouts_enabled ? "on" : "off"}, details ${a.details_submitted ? "sent" : "not sent"})`)
-        .join("; ");
+      const seen = accounts.data.map(describeAccount).join("; ");
       throw new Error(
         `No connected test owner has finished Stripe's sign-up on the Stripe account "${where}" ` +
           `(…${platform.id.slice(-6)}), the one the test key belongs to, in test mode. ` +
