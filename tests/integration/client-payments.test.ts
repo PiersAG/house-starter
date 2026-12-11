@@ -194,6 +194,9 @@ describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () =>
       { stripeAccount: owner.id },
     );
     expect(pi.status).toBe("succeeded");
+    // Stripe writes the owner's balance entry (the fee) a few seconds after the payment
+    // (3.6s on house-starter PR #190's run); its payment notice comes after that, so wait.
+    expect((await waitForBreakdown(() => calls.paymentBreakdown(owner.id, pi.id))).breakdown).not.toBeNull();
     const { handleConnectEvent } = await import("@/lib/payments/webhook");
     const reports: string[] = [];
     const out = await handleConnectEvent(

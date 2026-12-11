@@ -21,6 +21,9 @@
 import Stripe from "stripe";
 
 export const PROOF_OWNER_MARK = "house_starter_proof_owner";
+// The kind of owner the mark's value names: Stripe collects its fee from the owner. An
+// earlier kind (the platform paying the fee, so a fee of 0) is never reused.
+const PROOF_OWNER_KIND = "fees-from-owner";
 
 const READY_WAIT_MS = 60_000;
 const POLL_MS = 3_000;
@@ -55,7 +58,7 @@ export async function stillDue(raw: Stripe, id: string): Promise<string> {
  */
 export async function ensureProofOwner(raw: Stripe, log: (line: string) => void): Promise<Stripe.Account> {
   const kept = (await raw.accounts.list({ limit: 100 })).data.find(
-    (a) => a.metadata?.[PROOF_OWNER_MARK] === "1" && ready(a),
+    (a) => a.metadata?.[PROOF_OWNER_MARK] === PROOF_OWNER_KIND && ready(a),
   );
   if (kept) {
     log(`test owner for the proof ready (…${kept.id.slice(-6)}, kept from an earlier run)`);
@@ -90,9 +93,10 @@ export async function ensureProofOwner(raw: Stripe, log: (line: string) => void)
     defaults: {
       currency: "gbp",
       profile: { business_url: "https://accessible.stripe.com", product_description: "Test owner for the client payments proof" },
-      responsibilities: { fees_collector: "application", losses_collector: "application" },
+      // Stripe takes its fee from the owner, as from a real owner, so the proof sees a real fee.
+      responsibilities: { fees_collector: "stripe", losses_collector: "application" },
     },
-    metadata: { [PROOF_OWNER_MARK]: "1" },
+    metadata: { [PROOF_OWNER_MARK]: PROOF_OWNER_KIND },
   });
 
   let ok = false;
