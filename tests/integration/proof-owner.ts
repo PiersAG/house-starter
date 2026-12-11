@@ -21,7 +21,7 @@
 import Stripe from "stripe";
 
 export const PROOF_OWNER_MARK = "house_starter_proof_owner";
-// The kind of owner the mark's value names: Stripe collects its fee from the owner. An
+// The kind of owner the mark's value names: the owner is charged the processing fee. An
 // earlier kind (the platform paying the fee, so a fee of 0) is never reused.
 const PROOF_OWNER_KIND = "fees-from-owner";
 
@@ -93,8 +93,11 @@ export async function ensureProofOwner(raw: Stripe, log: (line: string) => void)
     defaults: {
       currency: "gbp",
       profile: { business_url: "https://accessible.stripe.com", product_description: "Test owner for the client payments proof" },
-      // Stripe takes its fee from the owner, as from a real owner, so the proof sees a real fee.
-      responsibilities: { fees_collector: "stripe", losses_collector: "application" },
+      // A platform-run account must have the platform control fees ("When losses_collector is
+      // application, the Connect application must also control fees", PR #190's run); with
+      // Stripe's platform pricing ("application_custom") the owner is still charged the
+      // processing fee on each payment, as a real owner is, so the proof sees a real fee.
+      responsibilities: { fees_collector: "application_custom", losses_collector: "application" },
     },
     metadata: { [PROOF_OWNER_MARK]: PROOF_OWNER_KIND },
   });
