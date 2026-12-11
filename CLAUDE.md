@@ -66,6 +66,19 @@ x-csrf-token. Third-party scripts: config/third-party.ts and
 components/ThirdPartyScripts.tsx only. Storage is private. Details:
 docs/data-protection.md.
 
+# Slow work goes on the background queue (app-business-core #786; docs/background-jobs.md)
+
+Never do heavy or slow work inside the request: answer first, work after. Emails
+go through queueEmail() (lib/jobs/email.ts), never sendEmail() from a route or
+action. An export, a report, a batch of AI or outside-API calls is a job kind
+(registerJobKind() in its own module, imported by lib/jobs/kinds.ts): the
+request calls submitJob() (lib/jobs/queue.ts) with the request's unique key,
+answers with the job's id at once, and the page reads /api/jobs/[id] and sets
+`notify` so the person is emailed when it is done. A job kind sets its
+`concurrency` (how many run at once) and a time limit under
+config/jobs.ts maxRunSeconds; work that cannot fit is a CEO decision, not a
+longer limit. A failure that no retry can fix throws PermanentJobError.
+
 # Changing the database (enforced by tests/unit/migration-changes.test.ts)
 
 A release only ADDS tables, columns or indexes: the code can be rolled back on

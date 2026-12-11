@@ -29,6 +29,7 @@ async function call(url: string, csrfToken: string, method = "POST", body?: unkn
 
 const EMAILED: Record<string, string> = {
   sent: "Sent. Your client was emailed that there is a new message.",
+  held: "Sent. It is your client's quiet hours: they will be emailed that there is a new message when those end.",
   not_sent: "Sent. No email went out (no address, or your client turned emails off): send them the conversation's link if they need it.",
   failed: "Sent, but the email to your client could not go out. Send them the conversation's link instead.",
 };

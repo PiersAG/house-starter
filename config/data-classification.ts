@@ -263,6 +263,25 @@ export const DATA_CLASSIFICATION: Record<string, Record<string, ColumnClass>> = 
   erasures: { userId: internal, tenantId: internal, requestedAt: internal, erasedAt: internal },
   // Issues 358, 857: databases waiting for the factory's sweep. Ids only.
   tenantOrphans: { tenantId: internal, reason: internal, recordedAt: internal, clearedAt: internal },
+  // Issue 786: the background job queue. The payload is sealed (it can carry a sign-in or a
+  // private link); a job's state reaches only the person it works for (/api/jobs/[id]).
+  jobs: {
+    id: own,
+    kind: own,
+    idempotencyKey: internal,
+    userId: internal,
+    payload: { class: "secret", storedAs: "sealed", writer: "lib/jobs/seal.ts" },
+    status: own,
+    attempts: own,
+    maxAttempts: internal,
+    runAfter: internal,
+    lockedUntil: internal,
+    lastError: internal,
+    notify: internal,
+    createdAt: own,
+    updatedAt: internal,
+    finishedAt: own,
+  },
   // Issue 757: the email provider's delivery reports. No address or content.
   emailEvents: { id: internal, receivedAt: internal, type: internal, messageId: internal, bounceKind: internal },
   billableEvents: { id: internal, userId: internal, action: own, quantity: own, occurredAt: own },

@@ -34,6 +34,7 @@ This list is produced from the app's own data map, so it names everything the ap
 - Your own data: your workspace's name; the settings you chose; the history of changes you made to your records; the payment requests you raise: each client's name and email, what it is for, the amount, and whether and when it was paid, with Stripe's fee; your conversations with your clients: each client's name and email, who wrote first and when; the messages you and your clients write, and when.
 - Payment service records: which Stripe account is yours for taking your clients' payments, and whether Stripe has switched its payments and payouts on; a scrambled copy of each payment link you made, with the request it opens.
 - Messaging service records: a scrambled copy of each private link to a conversation, and of your contact link.
+- Messages waiting to be sent: emails and other work the app does for you after answering: who an email goes to and what it says, kept locked (encrypted) until it is sent, and whether it worked.
 - Rate-limit counters: Your IP address and account id, as request counters.
 - Hosting request logs: Your IP address, the pages you open and when.
 - Database backups (point-in-time restore, and a nightly copy kept outside the database provider): A copy of the databases, for recovery after a fault.
@@ -55,6 +56,7 @@ This list is produced from the app's own data map, so it names everything the ap
 - Your own data: Your workspace's name. The choices you make in the app's settings. The history of changes to your records, so a mistake can be undone. To ask your clients for payment and show you who has paid. To let you and your clients write to each other in the app.
 - Payment service records: To send your clients' payments to your own Stripe account. To open the right payment request when your client follows your link.
 - Messaging service records: To open the right conversation when your client follows your link.
+- Messages waiting to be sent: To answer you at once and do slower work, such as sending emails, straight afterwards, trying again if it fails.
 
 ## Why we use it, and our lawful basis
 
@@ -72,6 +74,7 @@ This list is produced from the app's own data map, so it names everything the ap
 - Your own data: to provide the service you signed up for (contract).
 - Payment service records: to provide the service you signed up for (contract).
 - Messaging service records: to provide the service you signed up for (contract).
+- Messages waiting to be sent: to provide the service you signed up for (contract).
 
 ## Who we share it with
 
@@ -111,6 +114,7 @@ These services handle it on our behalf, under a data processing agreement with e
 - Your own data: While your account is open. While your account is open, or until you delete the conversation.
 - Payment service records: While your account is open.
 - Messaging service records: While your account is open, or until you delete the conversation.
+- Messages waiting to be sent: 30 days.
 
 ## How to see your data or ask for it to be deleted
 

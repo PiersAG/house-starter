@@ -13,6 +13,7 @@ import { eq } from "drizzle-orm";
 import { createMigrationDatabase, runMigrations } from "@/lib/migrate";
 import type { AppDatabase } from "@/lib/users";
 import { enabledCapabilities } from "@/config/capabilities";
+import { jobsConfig } from "@/config/jobs";
 import { messageLinks, settingValues, tenantMeta, users } from "@/lib/schema";
 import { setOwnerValue } from "@/lib/settings/values";
 import { getSetting } from "@/lib/settings/resolver";
@@ -36,7 +37,7 @@ import type { Mailer } from "@/lib/comms/notify";
 const ORIGIN = "https://app.example.com";
 let catalog: AppDatabase;
 let tenants: Record<string, AppDatabase>;
-let sent: { to: string; kind: "client" | "owner"; data: Record<string, unknown> }[];
+let sent: { to: string; kind: "client" | "owner"; data: Record<string, unknown>; options?: { delaySeconds?: number } }[];
 let reports: string[];
 let failMail: boolean;
 const wasOn = enabledCapabilities.comms;
@@ -48,13 +49,13 @@ async function db(role: "catalog" | "tenant"): Promise<AppDatabase> {
 }
 
 const mailer: Mailer = {
-  async sendClientNotice(to, data) {
+  async sendClientNotice(to, data, options) {
     if (failMail) throw new Error("provider down");
-    sent.push({ to, kind: "client", data: { ...data } });
+    sent.push({ to, kind: "client", data: { ...data }, ...(options ? { options } : {}) });
   },
-  async sendOwnerNotice(to, data) {
+  async sendOwnerNotice(to, data, options) {
     if (failMail) throw new Error("provider down");
-    sent.push({ to, kind: "owner", data: { ...data } });
+    sent.push({ to, kind: "owner", data: { ...data }, ...(options ? { options } : {}) });
   },
 };
 
@@ -131,6 +132,20 @@ describe("the owner (C1, C2, C4, C5)", () => {
     expect((await listMessages(tenants.t_a, id)).map((m) => m.body)).toEqual(["Hello Alex,\nsee you Tuesday.", "Second message"]);
     await expect(ownerWrite(ws("t_b"), id, "x")).rejects.toMatchObject({ status: 404 });
     await expect(threadLink(ws("t_b"), id)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("inside the client's quiet hours the notice is held until they end (queue on), or not sent (queue off) — issue 786", async () => {
+    // 12:00 UTC is inside a 11:00–13:30 London window; it ends in 90 minutes.
+    await setOwnerValue(tenants.t_a, "comms.quiet_hours", { start: "11:00", end: "13:30", timeZone: "Europe/London" });
+    const { emailed } = await startThread(ws(), START);
+    if (jobsConfig.enabled) {
+      expect(emailed).toBe("held");
+      expect(sent).toHaveLength(1);
+      expect(sent[0].options).toEqual({ delaySeconds: 90 * 60 });
+    } else {
+      expect(emailed).toBe("not_sent");
+      expect(sent).toEqual([]);
+    }
   });
 
   it("a failed email is recorded, not swallowed, and the message is kept", async () => {

@@ -21,8 +21,7 @@
 
 import type { SubprocessorId } from "@/config/subprocessors";
 import type { DataMapEntry } from "@/config/personal-data-types";
-import { PAYMENTS_DATA_MAP } from "@/config/personal-data-payments";
-import { COMMS_DATA_MAP } from "@/config/personal-data-comms";
+import { FEATURE_DATA_MAP } from "@/config/personal-data-features";
 
 export * from "@/config/personal-data-types";
 export { OUTSIDE_LOCATIONS } from "@/config/outside-locations";
@@ -419,8 +418,8 @@ export const PERSONAL_DATA_MAP: Record<string, DataMapEntry> = {
     retention: "While your account is open.",
     onErasure: { rule: "tenant_database" },
   },
-  // Client payments (#401) and messaging (#402), when their capabilities are on.
-  ...PAYMENTS_DATA_MAP, ...COMMS_DATA_MAP,
+  // Client payments (#401) and messaging (#402), when their capabilities are on; background jobs (#786).
+  ...FEATURE_DATA_MAP,
 };
 
 /** The account's grace period between asking to delete and the data being erased. */

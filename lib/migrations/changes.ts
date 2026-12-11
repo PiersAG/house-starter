@@ -25,6 +25,7 @@
 // needs, with its reverse SQL drafted.
 
 import { COMMS_SCHEMA_CHANGES } from "@/lib/migrations/changes-comms";
+import { JOBS_SCHEMA_CHANGES } from "@/lib/migrations/changes-jobs";
 
 export type Plane = "catalog" | "tenant";
 
@@ -429,4 +430,6 @@ export const SCHEMA_CHANGES: SchemaChange[] = [
     reverse:
       "ALTER TABLE payment_requests DROP COLUMN checkout_expires_at;\nALTER TABLE payment_requests DROP COLUMN checkout_url;",
   },
+  // Background jobs (issue 786): kept beside this list, like messaging.
+  ...JOBS_SCHEMA_CHANGES,
 ];

@@ -53,8 +53,8 @@ out through `sendEmail` (`docs/email.md`), so nothing else needs setting up.
 | `comms.client_can_initiate` | Off: no contact link, and an old one refuses. |
 | `comms.notify_channels` | `["in_app", "email"]` or `["in_app"]`; in-app is always on. |
 | `comms.booking_confirmations` | Factory-locked on: a confirmation is never held back by quiet hours. |
-| `comms.reminders_enabled` | Off by default. Nothing sends a reminder until the job queue exists (app-business-core #786). |
-| `comms.quiet_hours` | `{"start":"21:00","end":"07:00","timeZone":"Europe/London"}`: no message email inside it. |
+| `comms.reminders_enabled` | Off by default. Nothing sends a reminder until booking exists (app-business-core #371), which will send them through the background queue (#786). |
+| `comms.quiet_hours` | `{"start":"21:00","end":"07:00","timeZone":"Europe/London"}`: no message email inside it: the email is held on the background queue and sent when it ends (#786; with the queue switched off, it is not sent). |
 
 ## For other capabilities
 

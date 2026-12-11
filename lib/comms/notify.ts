@@ -17,7 +17,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { getSetting } from "@/lib/settings/resolver";
 import type { SettingsStores } from "@/lib/settings/types";
-import { sendEmail } from "@/lib/email/send";
+import { queueEmail } from "@/lib/jobs/email";
 import { commsClientNoticeTemplate, commsOwnerNoticeTemplate } from "@/lib/email/templates/comms";
 import { tenantMeta, users } from "@/lib/schema";
 import type { AppDatabase } from "@/lib/users";
@@ -76,6 +76,41 @@ export function insideQuietHours(q: QuietHours, now: Date): boolean {
   return q.start < q.end ? local >= q.start && local < q.end : local >= q.start || local < q.end;
 }
 
+/** Minutes past midnight of an "HH:MM" time. */
+function minutesOf(hhmm: string): number {
+  return Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+}
+
+/** Seconds from `now` until the window ends, in the window's own time zone. */
+export function secondsUntilQuietEnds(q: QuietHours, now: Date): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: q.timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const part = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  const nowSeconds = part("hour") * 3600 + part("minute") * 60 + part("second");
+  const endSeconds = minutesOf(q.end) * 60;
+  return ((endSeconds - nowSeconds + 86_400) % 86_400) || 86_400;
+}
+
+/**
+ * Held, not dropped (issue 786, comms spec C8): when quiet hours are the ONLY reason a
+ * notice's email is not sent now, the seconds until the window ends, so the email can be
+ * sent then through the background queue. Null when the email would not be sent anyway.
+ */
+export function quietHoldSeconds(kind: NoticeKind, prefs: NoticePrefs, now: Date): number | null {
+  if (kind === "confirmation") return null; // never held: confirmations ignore quiet hours
+  if (kind === "message" && !prefs.directMessaging) return null;
+  if (kind === "reminder" && !prefs.remindersEnabled) return null;
+  if (!readChannels(prefs.channels).has("email")) return null;
+  const quiet = readQuietHours(prefs.quietHours);
+  if (!quiet || !insideQuietHours(quiet, now)) return null;
+  return secondsUntilQuietEnds(quiet, now);
+}
+
 /** The channels a notice of this kind may use for a person with these preferences. */
 export function noticeChannels(kind: NoticeKind, prefs: NoticePrefs, now: Date): Set<Channel> {
   const none = new Set<Channel>();
@@ -117,13 +152,18 @@ export async function ownerEmail(catalog: AppDatabase, tenantId: string): Promis
   return rows[0]?.email ?? null;
 }
 
-export interface Mailer {
-  sendClientNotice(to: string, data: Parameters<typeof commsClientNoticeTemplate.render>[0]): Promise<unknown>;
-  sendOwnerNotice(to: string, data: Parameters<typeof commsOwnerNoticeTemplate.render>[0]): Promise<unknown>;
+/** `delaySeconds`: hold the email that long (quiet hours); needs the background queue. */
+export interface MailOptions {
+  delaySeconds?: number;
 }
 
-/** The app's own mail path (lib/email/send.ts). */
+export interface Mailer {
+  sendClientNotice(to: string, data: Parameters<typeof commsClientNoticeTemplate.render>[0], options?: MailOptions): Promise<unknown>;
+  sendOwnerNotice(to: string, data: Parameters<typeof commsOwnerNoticeTemplate.render>[0], options?: MailOptions): Promise<unknown>;
+}
+
+/** The app's own mail path: through the background queue (issue 786), sent after the answer. */
 export const appMailer: Mailer = {
-  sendClientNotice: (to, data) => sendEmail(to, commsClientNoticeTemplate, data),
-  sendOwnerNotice: (to, data) => sendEmail(to, commsOwnerNoticeTemplate, data),
+  sendClientNotice: (to, data, options) => queueEmail(to, commsClientNoticeTemplate, data, options),
+  sendOwnerNotice: (to, data, options) => queueEmail(to, commsOwnerNoticeTemplate, data, options),
 };

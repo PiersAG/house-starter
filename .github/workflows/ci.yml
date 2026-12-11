@@ -643,6 +643,49 @@ jobs:
       - name: Unit suite (error_tracking = ${{ matrix.state }})
         run: npm run test
 
+  # Background-jobs both-states matrix (app-business-core issue 786): the per-app switch in
+  # config/jobs.ts, flipped like error_tracking. ON: work runs after the answer, is retried
+  # with growing waits, and failures are logged and alerted. OFF: every job runs inside the
+  # request, and the sweep and job-status routes are 404. tests/unit/jobs-both-states.test.ts
+  # reads the posture and asserts the matching behaviour.
+  jobs-matrix:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # Quoted: YAML 1.1 reads bare on/off as booleans.
+        state: ["on", "off"]
+    name: background_jobs = ${{ matrix.state }}
+    steps:
+      # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
+      # watch-only): records every outbound connection this job makes, blocks none.
+      - name: Harden the runner (watch outbound traffic)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Flip the background-jobs switch (throwaway checkout)
+        run: node scripts/set-flag.mjs --flag background_jobs --state ${{ matrix.state }}
+
+      - name: Show resulting background-jobs posture
+        run: grep -E "^  enabled:" config/jobs.ts
+
+      - name: Type check (background_jobs ${{ matrix.state }})
+        run: npm run type-check
+
+      - name: Unit suite (background_jobs = ${{ matrix.state }})
+        run: npm run test
+
   # ACTIVE, SIGNED-IN SCAN (app-business-core #533; Matt Murphy #223: "ZAP
   # should crawl every page, test every form and probe every API endpoint for
   # injection before the first user"). The factory's planted security scan runs
@@ -885,7 +928,7 @@ jobs:
   # cancelled job is not a pass).
   all-ci-passed:
     name: All CI checks passed
-    needs: [toolchain-guard, ci, capability-matrix, billing-matrix, error-tracking-matrix, active-scan, load-test, correctness-gate]
+    needs: [toolchain-guard, ci, capability-matrix, billing-matrix, error-tracking-matrix, jobs-matrix, active-scan, load-test, correctness-gate]
     if: always()
     runs-on: ubuntu-24.04
     steps:

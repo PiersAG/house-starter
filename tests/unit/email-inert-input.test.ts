@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { createMigrationDatabase, runMigrations } from "@/lib/migrate";
 import { registerUser, type AppDatabase } from "@/lib/users";
 import { requestPasswordReset } from "@/lib/password-reset";
+import { runDueJobs } from "@/lib/jobs/runner";
 import { clearCapturedEmails, getCapturedEmails } from "@/lib/email/send";
 import { html, safeUrl } from "@/lib/email/templates/html";
 import { renderLayout } from "@/lib/email/templates/layout";
@@ -109,8 +110,11 @@ describe("the email-producing form, end to end: the delivered message is inert",
     clearCapturedEmails();
     vi.spyOn(console, "log").mockImplementation(() => {});
     delete process.env.EMAIL_SEND_MODE;
+    // The reset email goes through the background queue (issue 786), sealed with this key.
+    process.env.MFA_ENCRYPTION_KEY = Buffer.alloc(32, 5).toString("base64");
   });
   afterEach(() => {
+    delete process.env.MFA_ENCRYPTION_KEY;
     client.close();
     vi.restoreAllMocks();
   });
@@ -119,6 +123,7 @@ describe("the email-producing form, end to end: the delivered message is inert",
     for (const value of HOSTILE_TEXT) {
       await requestPasswordReset(db, value, { baseUrl: "https://app.example" });
     }
+    await runDueJobs(db);
     expect(getCapturedEmails()).toEqual([]);
   });
 
@@ -129,6 +134,7 @@ describe("the email-producing form, end to end: the delivered message is inert",
       await registerUser(db, { email, password: "long enough pw", name: "Ann" });
       clearCapturedEmails();
       await requestPasswordReset(db, email, { baseUrl: "https://app.example", appName: value });
+      await runDueJobs(db); // the queue's after-work (a no-op when the queue is off)
       const sent = getCapturedEmails();
       expect(sent).toHaveLength(1);
       assertInert(sent[0].html, value);
