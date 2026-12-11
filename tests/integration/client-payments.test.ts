@@ -91,7 +91,7 @@ describe.skipIf(!REAL_KEY)("an owner's payout account on real Stripe test mode, 
     } finally {
       await raw.accounts.del(made.id);
     }
-  });
+  }, 300_000); // a new test owner may take Stripe up to three minutes to check (proof-owner.ts)
 });
 
 describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () => {
@@ -125,7 +125,7 @@ describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () =>
     }
   });
 
-  it("on the signed-up test owner: price, payment page, a real card payment, settled with Stripe's fee", async () => {
+  it("on the proof's test owner: price, payment page, a real card payment, settled from Stripe's balance entry", async () => {
     const owner = await ensureProofOwner(raw, say);
     const currency = (owner.default_currency ?? "gbp").toUpperCase();
     const { connectState, flagsFromStripeAccount } = await import("@/lib/payments/account-state");
@@ -223,5 +223,5 @@ describe.skipIf(!PROOF)("client payments on real Stripe test mode (#401)", () =>
     expect(settled.net).toBe(2500 - settled.fee!);
     say(`request settled from Stripe's balance entry: gross 2500, Stripe fee ${settled.fee}, net ${settled.net}`);
     say("passed");
-  });
+  }, 300_000); // a new test owner may take Stripe up to three minutes to check (proof-owner.ts)
 });

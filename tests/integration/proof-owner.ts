@@ -26,10 +26,12 @@
 import Stripe from "stripe";
 
 export const PROOF_OWNER_MARK = "house_starter_proof_owner";
-// The kind of owner the mark's value names: platform-run, the platform paying its fees.
-const PROOF_OWNER_KIND = "platform-run";
+// The mark's value: platform-run, the platform paying its fees (the first one, …9Crz4Q,
+// made by PR #190's first run).
+const PROOF_OWNER_KIND = "1";
 
-const READY_WAIT_MS = 60_000;
+// Stripe's check of the test values took under 3s once and over 60s once (PR #190's runs).
+const READY_WAIT_MS = 180_000;
 const POLL_MS = 3_000;
 
 const ready = (a: Stripe.Account) => a.charges_enabled && a.payouts_enabled;
@@ -58,7 +60,7 @@ export async function stillDue(raw: Stripe, id: string): Promise<string> {
 /**
  * The proof's test owner, ready to take payments: the kept one when it is ready, else a
  * new one made with Stripe's test values. Throws, naming what Stripe still asks for, when
- * a new one is not ready within a minute.
+ * a new one is not ready within three minutes.
  */
 export async function ensureProofOwner(raw: Stripe, log: (line: string) => void): Promise<Stripe.Account> {
   const kept = (await raw.accounts.list({ limit: 100 })).data.find(
