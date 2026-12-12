@@ -13,7 +13,7 @@
 //         is refused.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const session = vi.hoisted(() => ({ value: null as null | { user: { id: string; email: string; sessionId: string; tenantId: string } } }));
@@ -27,7 +27,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { enabledCapabilities } from "@/config/capabilities";
+import { builtCapabilities, enabledCapabilities } from "@/config/capabilities";
 import { CAPABILITY_ROUTES, isPathDisabledByCapability } from "@/lib/capabilities/routes";
 import { visibleDefinitions } from "@/lib/settings/service";
 import { ALL_DEFINITIONS } from "@/lib/settings/registry";
@@ -126,4 +126,17 @@ describe(`booking, posture: booking ${ON ? "ON" : "OFF"}`, () => {
       expect(res.status).toBe(403);
     });
   }
+});
+
+describe("booking is built only with its refund call installed", () => {
+  // The call and its row in the gate-locked permission list land together, in one CEO-run
+  // step (rule 22), as client payments' did; until then booking is not built, so no switch
+  // for it is offered (config/capabilities.ts).
+  it("builtCapabilities.booking is true exactly when lib/booking/stripe-calls.ts holds the real call", () => {
+    const stub = readFileSync("lib/booking/stripe-calls.ts", "utf8").includes("NOT INSTALLED YET");
+    // The matrix's ON leg marks the capability built in its throwaway checkout
+    // (scripts/set-flag.mjs), so the rule is read in the committed posture only.
+    if (ON) expect(builtCapabilities.booking).toBe(true);
+    else expect(builtCapabilities.booking).toBe(!stub);
+  });
 });
