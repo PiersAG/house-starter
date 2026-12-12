@@ -90,8 +90,9 @@ export async function tell(
 export async function scheduleReminder(d: BookingDeps, booking: Booking): Promise<void> {
   const delayMs = booking.starts - REMINDER_BEFORE_MS - nowOf(d);
   if (delayMs <= 0 || !booking.clientEmail) return;
-  // Whether the client wants reminders is asked again when it is due; here only whether they can want one.
+  // Asked now (only a client who has reminders on gets one) and again when it is due.
   if (!isCapabilityEnabled("comms") || !jobsConfig.enabled || !booking.clientId) return;
+  if (!(await readPrefs({ tenant: d.tenant, catalog: d.catalog }, booking.clientId)).remindersEnabled) return;
   const owner = await ownerAccount(d.catalog, d.tenantId);
   try {
     await d.mail.reminder({ tenantId: d.tenantId, bookingId: booking.id, starts: booking.starts, delaySeconds: Math.ceil(delayMs / 1000), ownerId: owner?.id ?? null });

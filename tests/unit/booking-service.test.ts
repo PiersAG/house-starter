@@ -12,6 +12,7 @@ import { drizzle } from "drizzle-orm/libsql";
 import { createMigrationDatabase, runMigrations } from "@/lib/migrate";
 import type { AppDatabase } from "@/lib/users";
 import { enabledCapabilities } from "@/config/capabilities";
+import { jobsConfig } from "@/config/jobs";
 import { tenantMeta, users } from "@/lib/schema";
 import { setClientValue, setOwnerValue } from "@/lib/settings/values";
 import { recordNewAccount, saveAccountFlags } from "@/lib/payments/accounts";
@@ -379,8 +380,8 @@ describe("the owner's set-up and manual bookings (A1–A5, E3, policy 1)", () =>
       const alex = (await client()).id;
       await setClientValue(tenant, "comms.reminders_enabled", alex, true);
       await book(clientToken, "Free chat", NEXT_MONDAY_9 + H);
-      // Sent a day before the session, through the queue.
-      expect(reminders.map((r) => r.delaySeconds)).toEqual([(NEXT_MONDAY_9 + H - 24 * H - now) / 1000]);
+      // Sent a day before the session, through the queue — which the jobs matrix also runs switched off.
+      expect(reminders.map((r) => r.delaySeconds)).toEqual(jobsConfig.enabled ? [(NEXT_MONDAY_9 + H - 24 * H - now) / 1000] : []);
       // The one notice policy decides the client's emails: one who wants in-app only gets none.
       await setClientValue(tenant, "comms.notify_channels", alex, ["in_app"]);
       mail = [];
