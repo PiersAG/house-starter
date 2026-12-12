@@ -1,17 +1,23 @@
 // POST /api/auth/forgot-password — request a password-reset email.
 //
-// Always responds with the SAME generic message whether or not the email is
-// registered, so the endpoint cannot be used to enumerate accounts. The actual
-// work (issue token + send email) happens in requestPasswordReset, which is
-// silent for unknown emails. Rate-limited like the other auth endpoints.
+// Always responds with the SAME answer — status, body and timing — whether or
+// not the email is registered, so the endpoint cannot be used to enumerate
+// accounts. The actual work (look up, issue token, send email) runs only after
+// the answer has gone (requestPasswordResetAfterAnswer, app-business-core issue
+// 1417): a failure inside it, such as a missing secret-box key or a database
+// error, cannot turn a known address's answer into a 500, and the time the work
+// takes cannot be measured from the answer. A failure is recorded in the app's
+// error log and Sentry (rule 20), never with the address. Rate-limited like the
+// other auth endpoints.
 //
-// Verified via E2E, not unit tests (excluded from unit coverage like every
-// app/api/** route); requestPasswordReset is unit-tested directly.
+// Driven through its real handler in tests/unit/forgot-password-route.test.ts;
+// requestPasswordReset and requestPasswordResetAfterAnswer are unit-tested
+// directly.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { catalogDb } from "@/lib/catalog";
-import { requestPasswordReset } from "@/lib/password-reset";
+import { requestPasswordResetAfterAnswer } from "@/lib/password-reset";
 import { AUTH_RATE_LIMITS, checkAuthRateLimit } from "@/lib/auth-rate-limit";
 import { canonicalBaseUrl, type AppUrlEnv } from "@/lib/app-url";
 import { verifySameOrigin } from "@/lib/csrf";
@@ -69,7 +75,8 @@ async function postWithoutLimit(request: Request): Promise<Response> {
     process.env as AppUrlEnv,
     new URL(request.url).origin,
   );
-  await requestPasswordReset(catalogDb, parsed.data.email, { baseUrl });
+  // Nothing about the address is looked at before this answer goes (issue 1417).
+  requestPasswordResetAfterAnswer(catalogDb, parsed.data.email, { baseUrl });
 
   return NextResponse.json(GENERIC_RESPONSE);
 }

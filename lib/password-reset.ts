@@ -13,7 +13,10 @@
 //   - requests and completions are logged (lib/security-log.ts) — never the
 //     token, the link or the email address;
 //   - forgot-password never reveals whether an email is registered (no
-//     account enumeration) — a limited request looks exactly like a sent one.
+//     account enumeration) — a limited request looks exactly like a sent one,
+//     and the route answers before any of this work starts
+//     (requestPasswordResetAfterAnswer), so a failure inside it or the time it
+//     takes cannot tell a known address from an unknown one.
 
 import "server-only";
 
@@ -26,6 +29,8 @@ import { breachedPasswordError } from "@/lib/password-breach";
 import { queueEmail } from "@/lib/jobs/email";
 import { resetPasswordTemplate } from "@/lib/email/templates/reset-password";
 import { logSecurityEvent } from "@/lib/security-log";
+import { recordError } from "@/lib/observability/error-log";
+import { after } from "next/server";
 
 /** Raw token entropy in bytes. */
 const TOKEN_BYTES = 32;
@@ -242,4 +247,38 @@ export async function requestPasswordReset(
   // once, the same for a known and an unknown address, and a failed send is tried again.
   // The job's payload holds the link sealed (lib/jobs/seal.ts).
   await queueEmail(user.email, resetPasswordTemplate, { resetUrl, appName: options.appName }, { db, userId: user.id });
+}
+
+/** The route whose answer the reset request runs after (its failures are filed under it). */
+export const FORGOT_PASSWORD_ROUTE = "/api/auth/forgot-password";
+
+/**
+ * Run requestPasswordReset once the forgot-password answer has been sent
+ * (app-business-core issue 1417). The route then answers with the same status,
+ * body and timing for every address, known or unknown, whatever happens inside:
+ * the lookup, the token, the email and any failure all come after the answer.
+ *
+ * A failure is never swallowed (rule 20): it goes to the app's error log and,
+ * when error tracking is on, to Sentry (recordError), with the stack but never
+ * the address. `schedule` is Next.js `after`; it throws outside a request, and
+ * that throw reaches the caller, before any lookup, the same for every address.
+ */
+export function requestPasswordResetAfterAnswer(
+  db: AppDatabase,
+  email: string,
+  options: { baseUrl: string; appName?: string },
+  schedule: (task: () => Promise<void>) => void = after,
+): void {
+  schedule(async () => {
+    try {
+      await requestPasswordReset(db, email, options);
+    } catch (err) {
+      await recordError({
+        message: `${FORGOT_PASSWORD_ROUTE}: password-reset request failed after the answer`,
+        stack: err instanceof Error ? (err.stack ?? err.message) : String(err),
+        route: FORGOT_PASSWORD_ROUTE,
+        method: "POST",
+      });
+    }
+  });
 }
