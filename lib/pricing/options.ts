@@ -155,8 +155,8 @@ export type LineItems =
   | { ok: false; status: 404; error: string };
 
 /**
- * The subscription checkout's line items: the plan's price, and with metered usage on the
- * usage price for the same interval (no quantity: Stripe counts it from the meter's
+ * The subscription checkout's line items: the plan's price, and with metered usage on (and
+ * a meter listed) the usage price for the same interval (no quantity: Stripe counts it from the meter's
  * events). A usage price that is missing refuses the checkout, never a subscription that
  * would not charge for usage.
  */
@@ -166,11 +166,19 @@ export function checkoutLineItems(
   ctx: PricingContext = appPricing(),
 ): LineItems {
   const items: Array<{ price: string; quantity?: number }> = [{ price: priceId, quantity: 1 }];
-  if (!ctx.switches.meteredUsage) return { ok: true, items };
+  if (!meteringOn(ctx)) return { ok: true, items };
   const usage = ctx.priceIds[meteredPriceKey(interval)];
   if (!usage) return { ok: false, status: 404, error: NOT_OFFERED };
   items.push({ price: usage });
   return { ok: true, items };
+}
+
+/**
+ * Whether usage is reported to Stripe: metered usage on, and at least one action listed in
+ * `meters`. With none listed nothing is reported, so no usage price is needed.
+ */
+export function meteringOn(ctx: PricingContext = appPricing()): boolean {
+  return ctx.switches.meteredUsage && Object.keys(ctx.config.meters).length > 0;
 }
 
 /** Whether credit top-ups are on: they need credits on too (a top-up adds credits). */
@@ -335,7 +343,7 @@ export function missingPrices(ctx: PricingContext = appPricing()): string[] {
     wanted.push(priceKey(base, "month", null));
     if (switches.yearly) wanted.push(priceKey(base, "year", null));
   }
-  if (switches.meteredUsage) {
+  if (meteringOn(ctx)) {
     wanted.push(meteredPriceKey("month"));
     if (switches.yearly) wanted.push(meteredPriceKey("year"));
   }

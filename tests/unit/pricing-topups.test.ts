@@ -104,6 +104,12 @@ describe("metered usage: the checkout's line items", () => {
     });
   });
 
+  it("ON with no meter listed: nothing is reported, so no usage price is needed", () => {
+    const noMeters: PricingContext = { switches: { ...OFF, meteredUsage: true }, config: { ...CONFIG, meters: {} }, priceIds: { solo: "price_solo" } };
+    expect(checkoutLineItems("price_solo", "month", noMeters)).toEqual({ ok: true, items: [{ price: "price_solo", quantity: 1 }] });
+    expect(missingPrices(noMeters)).not.toContain("metered");
+  });
+
   it("ON with no usage price: the checkout is refused, never a subscription that would not charge for usage", () => {
     expect(checkoutLineItems("price_solo", "month", ctx({ meteredUsage: true }, { solo: "price_solo" }))).toMatchObject({ ok: false, status: 404 });
   });
