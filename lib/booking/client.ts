@@ -14,6 +14,8 @@ import { MAX_PENDING_PER_CLIENT, outsideCutoff, readPolicy, type BookingPolicy }
 import { generateSlots, type Slot } from "@/lib/booking/slots";
 import { issueBookingLink, linkPath, resolveBookingLink } from "@/lib/booking/links";
 import {
+  CANCELLABLE,
+  CANCEL_TRIES,
   addClient,
   getBooking,
   getClient,
@@ -175,12 +177,23 @@ export async function clientPay(d: BookingDeps, client: BookingClient, bookingId
 export async function clientCancel(d: BookingDeps, client: BookingClient, bookingId: unknown): Promise<string> {
   const now = nowOf(d);
   await releaseLapsedHolds(d.tenant, now);
-  const b = await ownBooking(d, client, bookingId);
   const policy = await readPolicy(stores(d));
-  const paid = b.status === "confirmed" && b.paymentRequestId !== null;
-  const refund = paid ? (outsideCutoff(policy, b.starts, now) ? "due" : "not_due") : "none";
-  const moved = await transition(d.tenant, b.id, ["requested", "held", "confirmed"], { status: "cancelled", cancelledBy: "client", holdUntil: null, refund });
-  if (moved !== "changed") throw new BookingRefusal("That booking can no longer be cancelled.", 409);
+  // The refund is worked out from the booking as read, so the cancel is made only from that same
+  // state: a payment landing in between (held → confirmed) makes it stale, and it is read again.
+  for (let attempt = 0; attempt < CANCEL_TRIES; attempt++) {
+    const b = await ownBooking(d, client, bookingId);
+    if (!CANCELLABLE.includes(b.status)) throw new BookingRefusal("That booking can no longer be cancelled.", 409);
+    const paid = b.status === "confirmed" && b.paymentRequestId !== null;
+    const refund = paid ? (outsideCutoff(policy, b.starts, now) ? "due" : "not_due") : "none";
+    const moved = await transition(d.tenant, b.id, b.status, { status: "cancelled", cancelledBy: "client", holdUntil: null, refund });
+    if (moved === "stale") continue;
+    if (moved !== "changed") throw new BookingRefusal("That booking can no longer be cancelled.", 409);
+    return cancelledMessage(d, b, refund);
+  }
+  throw new BookingRefusal("That booking is changing just now. Reload the page and try again.", 409);
+}
+
+async function cancelledMessage(d: BookingDeps, b: Booking, refund: "due" | "not_due" | "none"): Promise<string> {
   const refunded = refund === "due" ? await refundBooking(d, b.id) : false;
   await tell(d, b, "cancelled", { refunded: refund === "due" });
   if (refund === "due" && !refunded) return "Cancelled. Your refund is on its way; the business has been told.";

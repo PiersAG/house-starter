@@ -134,6 +134,15 @@ export async function getBooking(db: AppDatabase, id: string): Promise<Booking |
  * "stale" when it was no longer in `from` (another request got there first), or the
  * triggers' Conflict when the change would double-book.
  */
+/** The states a booking can be cancelled from. */
+export const CANCELLABLE: BookingStatus[] = ["requested", "held", "confirmed"];
+/**
+ * A cancel works out its refund from the booking as read and is made only from that same state;
+ * when the booking changed in between (a payment landing: held → confirmed) it is read again,
+ * up to this many times.
+ */
+export const CANCEL_TRIES = 3;
+
 export async function transition(
   db: AppDatabase,
   id: string,

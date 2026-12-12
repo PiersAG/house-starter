@@ -7,7 +7,7 @@
 // handler, which confirms the booking. Booking and client payments are switched on for this file
 // only (the template ships them off); the off state is held by booking-both-states.test.ts.
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { drizzle } from "drizzle-orm/libsql";
 import { createMigrationDatabase, runMigrations } from "@/lib/migrate";
 import type { AppDatabase } from "@/lib/users";
@@ -26,6 +26,24 @@ import { BookingRefusal, type BookingDeps, type BookingMail } from "@/lib/bookin
 import { calendarFeed } from "@/lib/booking/ics";
 import type { BookingEmailData } from "@/lib/email/templates/booking";
 import { FakeStripe } from "./payments-fake-stripe";
+
+// A payment that lands between a cancel's read and its write: the hook runs just before the next
+// cancelling status change, once (review of PR #199, must-fix).
+const race = vi.hoisted(() => ({ beforeCancel: null as null | (() => Promise<unknown>) }));
+vi.mock("@/lib/booking/store", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/booking/store")>();
+  return {
+    ...real,
+    transition: async (...args: Parameters<typeof real.transition>) => {
+      const hook = args[3].status === "cancelled" ? race.beforeCancel : null;
+      if (hook) {
+        race.beforeCancel = null;
+        await hook();
+      }
+      return real.transition(...args);
+    },
+  };
+});
 
 const ORIGIN = "https://app.example.com";
 const ZONE = "Europe/London";
@@ -108,6 +126,7 @@ beforeEach(async () => {
   reminders = [];
   reports = [];
   now = START;
+  race.beforeCancel = null;
   await catalog.insert(users).values({ id: "u_a", email: "owner@example.com", passwordHash: "x", tenantId: "t_a" }).run();
   await tenant.insert(tenantMeta).values({ id: "m_a", tenantId: "t_a", label: "Sam's Dog Training" }).run();
   await recordNewAccount(catalog, "t_a", "acct_owner");
@@ -330,6 +349,31 @@ describe("cancelling and moving (D2, D3, D4, E2, acceptance 5–6)", () => {
     await ownerAct(deps(), ids[0], "cancel_session");
     for (const id of ids) expect((await getBooking(tenant, id))!).toMatchObject({ status: "cancelled", refund: "refunded", cancelledBy: "owner" });
     expect(mail.filter((m) => m.data.event === "cancelled" && m.who === "client")).toHaveLength(2);
+  });
+
+  async function heldSession(): Promise<string> {
+    await book(clientToken, "Session", NEXT_MONDAY_9);
+    const id = await onlyBooking();
+    expect((await getBooking(tenant, id))!.status).toBe("held");
+    return id;
+  }
+
+  it("a payment landing between the client's cancel read and its write is paid back, not kept", async () => {
+    const id = await heldSession();
+    race.beforeCancel = () => pay(id);
+    expect(await clientCancel(deps(), await client(), id)).toMatch(/paid back/);
+    expect(race.beforeCancel).toBeNull();
+    expect((await getBooking(tenant, id))!).toMatchObject({ status: "cancelled", cancelledBy: "client", refund: "refunded" });
+    expect(refunds.map((r) => r.booking)).toEqual([id]);
+  });
+
+  it("a payment landing between the owner's cancel read and its write is paid back, not kept", async () => {
+    const id = await heldSession();
+    race.beforeCancel = () => pay(id);
+    await ownerAct(deps(), id, "cancel");
+    expect(race.beforeCancel).toBeNull();
+    expect((await getBooking(tenant, id))!).toMatchObject({ status: "cancelled", cancelledBy: "owner", refund: "refunded" });
+    expect(refunds.map((r) => r.booking)).toEqual([id]);
   });
 
   it("another client's booking reads as not there through a client's link", async () => {

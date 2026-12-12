@@ -11,6 +11,8 @@ import { blockInput, clientInput, idInput, localInstant, ruleInput, serviceInput
 import { chargeCurrency, readPolicy } from "@/lib/booking/policy";
 import { issueBookingLink, linkPath, type BookingLinkKind } from "@/lib/booking/links";
 import {
+  CANCELLABLE,
+  CANCEL_TRIES,
   addBlock,
   addClient,
   addRule,
@@ -156,17 +158,26 @@ export async function manualBooking(d: BookingDeps, form: Record<string, unknown
 export type OwnerAction = "approve" | "decline" | "cancel" | "cancel_session" | "refund";
 
 /** Cancel one booking for the owner: a paid one is paid back in full (the client did not choose it). */
-async function ownerCancel(d: BookingDeps, b: Booking): Promise<void> {
-  const paid = b.paymentRequestId !== null && b.status === "confirmed";
-  const moved = await transition(d.tenant, b.id, ["requested", "held", "confirmed"], {
-    status: "cancelled",
-    cancelledBy: "owner",
-    holdUntil: null,
-    refund: paid ? "due" : "none",
-  });
-  if (moved !== "changed") throw new BookingRefusal("That booking has already changed. Reload the page.", 409);
-  const refunded = paid ? await refundBooking(d, b.id) : false;
-  await tell(d, b, "cancelled", { owner: false, refunded });
+async function ownerCancel(d: BookingDeps, read: Booking): Promise<void> {
+  let b: Booking | null = read;
+  // Cancel only from the state the refund was worked out from (CANCEL_TRIES in the store).
+  for (let attempt = 0; attempt < CANCEL_TRIES; attempt++) {
+    if (attempt > 0) b = await getBooking(d.tenant, read.id);
+    if (!b || !CANCELLABLE.includes(b.status)) throw new BookingRefusal("That booking has already changed. Reload the page.", 409);
+    const paid = b.paymentRequestId !== null && b.status === "confirmed";
+    const moved = await transition(d.tenant, b.id, b.status, {
+      status: "cancelled",
+      cancelledBy: "owner",
+      holdUntil: null,
+      refund: paid ? "due" : "none",
+    });
+    if (moved === "stale") continue;
+    if (moved !== "changed") throw new BookingRefusal("That booking has already changed. Reload the page.", 409);
+    const refunded = paid ? await refundBooking(d, b.id) : false;
+    await tell(d, b, "cancelled", { owner: false, refunded });
+    return;
+  }
+  throw new BookingRefusal("That booking is changing just now. Reload the page and try again.", 409);
 }
 
 /** Approve, decline, cancel (a whole class session, D4) or try a due refund again. */
