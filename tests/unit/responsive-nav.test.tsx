@@ -58,23 +58,24 @@ describe("the bar never overflows, however many links exist", () => {
     expect(screen.queryByText("More")).toBeNull();
   });
 
-  it("folds the tail into More the moment one link too many appears", () => {
+  it("folds the tail into More the moment one link too many appears", async () => {
     render(<AppNav items={make(MAX_TABS + 1)} />);
-    expect(screen.getByText("More")).toBeTruthy();
+    // The More menu loads on demand (issue 765), so it is awaited.
+    expect(await screen.findByText("More")).toBeTruthy();
     // MAX_TABS - 1 real destinations remain visible as tabs.
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const topLevelLinks = within(nav).getAllByRole("link");
     expect(topLevelLinks).toHaveLength(MAX_TABS - 1);
   });
 
-  it("keeps every destination reachable when many are hidden", () => {
+  it("keeps every destination reachable when many are hidden", async () => {
     const items = make(12);
     const { tabs, overflow } = partitionNav(items);
     expect(overflow).toHaveLength(12 - (MAX_TABS - 1));
     // The menu is what makes them reachable; it is rendered (collapsed) rather
     // than the links being dropped.
     render(<AppNav items={items} />);
-    expect(screen.getByRole("button", { name: /More destinations \(\d+\)/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /More destinations \(\d+\)/ })).toBeTruthy();
     expect(tabs.length + overflow.length).toBe(items.length);
   });
 });
@@ -106,9 +107,9 @@ describe("navigation semantics", () => {
     expect(within(nav).getAllByRole("listitem")).toHaveLength(3);
   });
 
-  it("the More trigger is a real button, keyboard reachable and named", () => {
+  it("the More trigger is a real button, keyboard reachable and named", async () => {
     render(<AppNav items={make(MAX_TABS + 2)} />);
-    const trigger = screen.getByRole("button", { name: /More destinations/ });
+    const trigger = await screen.findByRole("button", { name: /More destinations/ });
     expect(trigger.tagName).toBe("BUTTON");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
