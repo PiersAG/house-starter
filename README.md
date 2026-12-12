@@ -19,6 +19,7 @@ These are universal — every app from this template has them from the first com
 - **CSP with violation reporting** — nonce-based policy in `lib/csp.ts`, reports to `/api/csp-report`; a new outside source goes into `config/csp.ts`, report-only for at least a week before it is enforced
 - **CORS allowlist** — `lib/cors.ts`: the app's own origin plus `config/cors.ts` (empty by default); no wildcard, no reflected origin, guarded by `tests/unit/cors-guard.test.ts`
 - **Public security page and security.txt** — `/security` and `/.well-known/security.txt` in every app; per-app facts in `config/security-profile.ts`; ready questionnaire answers in [docs/security-questionnaire.md](docs/security-questionnaire.md)
+- **Data cache with a staleness policy** — `config/cache-policy.ts` says what may be stale and for how long (prices, permissions, inventory and account status never); `lib/cache/cache.ts` keys every entry by account, clears it on the write that changes it, protects against stampedes and counts its hit rate; see [docs/caching.md](docs/caching.md)
 - **Auth scaffold** — server-action pattern; no `next-auth/react` import (avoids the session-provider crash pattern); edge-safe `auth.config.ts` + full `lib/auth.ts` split; JWT session with correct expiry control
 - **WCAG 2.2 AA compliant default tokens** — all contrast ratios verified; replace with app tokens before any UI
 - **Reusable UI patterns** — `EmptyState`, `LoadingSpinner`, reactive error clearing in forms
