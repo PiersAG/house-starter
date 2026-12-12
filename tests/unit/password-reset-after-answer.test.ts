@@ -10,7 +10,8 @@ import { registerUser, type AppDatabase } from "@/lib/users";
 import { passwordResetTokens } from "@/lib/schema";
 
 const holder = vi.hoisted(() => ({
-  queueFails: false,
+  afterTasks: [] as Array<() => Promise<void>>,
+  queueFails: false as boolean | "text" | "no-stack",
   queued: 0,
   recorded: [] as Array<Record<string, unknown>>,
 }));
@@ -18,9 +19,25 @@ const holder = vi.hoisted(() => ({
 vi.mock("@/lib/jobs/email", () => ({
   queueEmail: async () => {
     holder.queued += 1;
+    if (holder.queueFails === "text") throw "secret-box key missing";
+    if (holder.queueFails === "no-stack") {
+      const err = new Error("secret-box key missing");
+      err.stack = undefined;
+      throw err;
+    }
     if (holder.queueFails) throw new Error("secret-box key missing: cannot seal the job");
   },
 }));
+// Next.js `after`, which the helper uses when the caller gives no schedule.
+vi.mock("next/server", async (importOriginal) => {
+  const real = (await importOriginal()) as typeof import("next/server");
+  return {
+    ...real,
+    after: (task: () => Promise<void>) => {
+      holder.afterTasks.push(task);
+    },
+  };
+});
 vi.mock("@/lib/observability/error-log", () => ({
   recordError: async (input: Record<string, unknown>) => {
     holder.recorded.push(input);
@@ -55,6 +72,7 @@ beforeEach(async () => {
   await registerUser(db, { email: KNOWN, password: "long enough pw", name: "Ann" });
   tasks = [];
   holder.queueFails = false;
+  holder.afterTasks = [];
   holder.queued = 0;
   holder.recorded = [];
 });
@@ -89,6 +107,24 @@ describe("requestPasswordResetAfterAnswer", () => {
     expect(String(rec.message)).toContain("password-reset request failed");
     expect(String(rec.stack)).toContain("secret-box key missing");
     expect(JSON.stringify(rec)).not.toContain(KNOWN);
+  });
+
+  it("records a failure that is not an Error, or has no stack, by its text", async () => {
+    holder.queueFails = "text";
+    requestPasswordResetAfterAnswer(db, KNOWN, OPTIONS, schedule);
+    await tasks[0]();
+    holder.queueFails = "no-stack";
+    requestPasswordResetAfterAnswer(db, KNOWN, OPTIONS, schedule);
+    await tasks[1]();
+    expect(holder.recorded.map((r) => r.stack)).toEqual(["secret-box key missing", "secret-box key missing"]);
+  });
+
+  it("uses Next.js after() when the caller gives no schedule", async () => {
+    requestPasswordResetAfterAnswer(db, KNOWN, OPTIONS);
+    expect(holder.afterTasks).toHaveLength(1);
+    expect(holder.queued).toBe(0);
+    await holder.afterTasks[0]();
+    expect(holder.queued).toBe(1);
   });
 
   it("an unknown address records nothing even when sending would fail", async () => {
