@@ -10,12 +10,12 @@ Off in the template. An app's brief or archetype switches it on in
 `/dashboard/bookings` answer 404 — the clients' links, the calendar feed and the open
 booking page included.
 
-**Not yet marked built.** Booking's one Stripe call of its own, the refund
-(`lib/booking/stripe-calls.ts`), must be listed in the restricted key's permission list
-(`lib/billing/permissions.ts`, a gate-locked money file), so on this branch it is a
-placeholder that refuses, and `builtCapabilities.booking` stays false. The real call, its
-permission row and the built mark are installed together by one step of their own, after
-which booking is proven on Stripe's test mode and a hosted database.
+**Built.** Booking's one Stripe call of its own, the refund
+(`lib/booking/stripe-calls.ts`), is listed in the restricted key's permission list
+(`lib/billing/permissions.ts`: Refunds, Write) and runs on the owner's connected account,
+once per booking. Every CI run with the template's real Stripe test key pays, confirms,
+cancels and refunds bookings on Stripe's test mode through the app's own code
+(`tests/integration/booking-refund.test.ts`).
 
 ## What the owner sets up (Bookings page)
 

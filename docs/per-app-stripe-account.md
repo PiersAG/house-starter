@@ -57,6 +57,7 @@ the account holder is the same legal entity.
    | PaymentIntents | Read | client payments: a payment's Stripe fee |
    | Invoices | Read | client payments: a repeating payment's invoice |
    | Meter Events | Write | metered usage: report a counted action to the app's meter |
+   | Refunds | Write | booking: pay a cancelled booking back |
 
    The Meter Events row (app-business-core issue 379) is needed only when the
    app switches metered usage on (`config/pricing.ts`); it sits under Billing on
