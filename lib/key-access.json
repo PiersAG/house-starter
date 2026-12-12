@@ -68,11 +68,11 @@
       "scrub": true
     },
     "RATE_LIMIT_STORE_URL": {
-      "readers": ["lib/rate-limit.ts"],
+      "readers": ["lib/shared-store.ts"],
       "scrub": true
     },
     "RATE_LIMIT_STORE_TOKEN": {
-      "readers": ["lib/rate-limit.ts"],
+      "readers": ["lib/shared-store.ts"],
       "scrub": true
     },
     "SOCKET_API_KEY": {

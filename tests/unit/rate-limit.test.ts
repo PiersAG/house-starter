@@ -94,13 +94,15 @@ describe("InMemoryRateLimitStore — fixed window behaviour", () => {
 function fakeRedis(state: { count: number; ttl: number }) {
   const calls: string[] = [];
   const fetchImpl: FetchLike = async (input, init) => {
-    calls.push(input);
+    expect(input).toBe("https://redis.test");
     expect(init?.method).toBe("POST");
-    const path = input.split("/").slice(3).join("/"); // strip scheme+host
+    // The command travels as one JSON array in the body (lib/shared-store.ts).
+    const [cmd, ...args] = JSON.parse(init?.body ?? "[]") as string[];
+    calls.push([cmd, ...args].join(" "));
     let result: unknown = null;
-    if (path.startsWith("incr/")) result = ++state.count;
-    else if (path.startsWith("expire/")) result = 1;
-    else if (path.startsWith("ttl/")) result = state.ttl;
+    if (cmd === "incr") result = ++state.count;
+    else if (cmd === "expire") result = 1;
+    else if (cmd === "ttl") result = state.ttl;
     return { ok: true, status: 200, json: async () => ({ result }) };
   };
   return { calls, fetchImpl };
@@ -114,12 +116,12 @@ describe("RedisRestRateLimitStore — shared-store adapter", () => {
 
     const first = await store.hit("login:1.2.3.4", OPTS);
     expect(first).toEqual({ allowed: true, remaining: 2, retryAfterSeconds: 60 });
-    expect(calls.some((c) => c.includes("/expire/"))).toBe(true);
+    expect(calls.some((c) => c.startsWith("expire "))).toBe(true);
 
     const callsBefore = calls.length;
     await store.hit("login:1.2.3.4", OPTS);
     const newCalls = calls.slice(callsBefore);
-    expect(newCalls.some((c) => c.includes("/expire/"))).toBe(false);
+    expect(newCalls.some((c) => c.startsWith("expire "))).toBe(false);
   });
 
   it("blocks once the shared counter exceeds the limit", async () => {
@@ -147,11 +149,12 @@ describe("RedisRestRateLimitStore — shared-store adapter", () => {
     expect(result.retryAfterSeconds).toBe(OPTS.windowSeconds);
   });
 
-  it("sends the bearer token and URL-encodes the key", async () => {
-    const seen: { url?: string; auth?: string } = {};
+  it("sends the bearer token and the key as written, in the body", async () => {
+    const seen: { url?: string; auth?: string; body?: string } = {};
     const fetchImpl: FetchLike = async (input, init) => {
       seen.url ??= input;
       seen.auth ??= init?.headers?.Authorization;
+      seen.body ??= init?.body;
       return { ok: true, status: 200, json: async () => ({ result: 1 }) };
     };
     const store = new RedisRestRateLimitStore(
@@ -161,7 +164,8 @@ describe("RedisRestRateLimitStore — shared-store adapter", () => {
     );
     await store.hit("login/1.2.3.4", OPTS);
     expect(seen.auth).toBe("Bearer secret-token");
-    expect(seen.url).toBe("https://redis.test/incr/login%2F1.2.3.4");
+    expect(seen.url).toBe("https://redis.test");
+    expect(JSON.parse(seen.body ?? "")).toEqual(["incr", "login/1.2.3.4"]);
   });
 
   it("propagates store failures loudly (fail closed, not open)", async () => {
@@ -355,8 +359,8 @@ describe("counter operations (route limits, app-business-core issue 787)", () =>
   it("the shared store holds a ban marker with SET … EX and reads it back with GET", async () => {
     const calls: string[] = [];
     let held: string | null = null;
-    const fetchImpl: FetchLike = async (url) => {
-      const [cmd, , value] = url.replace("https://store.example/", "").split("/");
+    const fetchImpl: FetchLike = async (_url, init) => {
+      const [cmd, , value] = JSON.parse(init?.body ?? "[]") as string[];
       calls.push(cmd);
       if (cmd === "set") held = value;
       return { ok: true, status: 200, json: async () => ({ result: cmd === "get" ? held : "OK" }) };

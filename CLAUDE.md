@@ -43,7 +43,10 @@ parseQuery() for query strings. Never .passthrough().
 SQL: bound arguments or Drizzle only; splice only sqlIdent()/sqlColumnDef().
 Ids are crypto.randomUUID(); every endpoint that takes an id uses
 loadOwned()/owns() from lib/ownership.ts.
-Cache keys: tenantCacheKey() (lib/cache-key.ts). Email HTML: the html tag
+Cache only through readThrough()/clearCacheOn() (lib/cache/cache.ts), for a
+data type with an entry in config/cache-policy.ts saying how stale it may be
+(never prices, permissions, inventory, account status); clear it in the write
+that changes it (docs/caching.md). Other keys: tenantCacheKey() (lib/cache-key.ts). Email HTML: the html tag
 (lib/email/templates/html.ts). User-supplied URLs: fetchUserUrl()
 (lib/outbound-fetch.ts). No file path from request input; no blob columns;
 no public storage. Records carry a version; a stale save is a 409

@@ -36,7 +36,9 @@
 
 import "server-only";
 
-import { readSecret } from "@/lib/secrets";
+import { RedisRestClient, sharedStoreSelection, type FetchLike, type SharedStoreEnv } from "@/lib/shared-store";
+
+export type { FetchLike } from "@/lib/shared-store";
 
 export interface RateLimitOptions {
   /** Maximum number of requests permitted within the window. */
@@ -141,44 +143,27 @@ export class InMemoryRateLimitStore implements CounterStore {
   }
 }
 
-/** Minimal subset of the global `fetch` signature this module relies on. */
-export type FetchLike = (
-  input: string,
-  init?: { method?: string; headers?: Record<string, string> },
-) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
-
 /**
  * Shared-store adapter backed by an Upstash-compatible Redis REST endpoint.
  * This is the shipped default. A fixed-window counter is implemented with
- * INCR (+ EXPIRE on first hit) and TTL for the retry hint. `fetch` is injected
- * so the adapter is unit-testable without a live Redis.
+ * INCR (+ EXPIRE on first hit) and TTL for the retry hint. It talks to the
+ * store only through the app's one shared-store client (lib/shared-store.ts);
+ * `fetch` is injected so the adapter is unit-testable without a live Redis.
  */
 export class RedisRestRateLimitStore implements CounterStore {
-  private readonly baseUrl: string;
+  private readonly client: RedisRestClient;
 
   constructor(
     baseUrl: string,
-    private readonly token: string,
-    private readonly fetchImpl: FetchLike,
+    token: string,
+    fetchImpl: FetchLike,
     private readonly now: () => number = () => Date.now(),
   ) {
-    // Trim a trailing slash so command paths join cleanly.
-    this.baseUrl = baseUrl.replace(/\/+$/, "");
+    this.client = new RedisRestClient(baseUrl, token, fetchImpl);
   }
 
-  private async command(...args: (string | number)[]): Promise<unknown> {
-    const path = args.map((a) => encodeURIComponent(String(a))).join("/");
-    const res = await this.fetchImpl(`${this.baseUrl}/${path}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${this.token}` },
-    });
-    if (!res.ok) {
-      throw new Error(
-        `Rate-limit store command failed (${res.status}) for "${args[0]}".`,
-      );
-    }
-    const body = (await res.json()) as { result?: unknown };
-    return body.result;
+  private command(...args: (string | number)[]): Promise<unknown> {
+    return this.client.command(...args);
   }
 
   async add(key: string, amount: number, windowSeconds: number): Promise<number> {
@@ -219,68 +204,23 @@ export class RedisRestRateLimitStore implements CounterStore {
   }
 }
 
-/** Environment shape this module reads. Injected in tests for determinism. */
-export type RateLimitEnv = {
-  RATE_LIMIT_STORE_URL?: string;
-  RATE_LIMIT_STORE_TOKEN?: string;
-  RATE_LIMIT_ALLOW_IN_MEMORY?: string;
-  /**
-   * Set by the platform on every deployed instance ("production" | "preview" |
-   * "development"). Its PRESENCE, not its value, is the signal: any value means
-   * a deployed instance, which may not run on the in-memory stand-in. Absent
-   * locally, in CI, and in the isolation harness.
-   */
-  VERCEL_ENV?: string;
-};
+/** Environment shape this module reads (lib/shared-store.ts). Injected in tests. */
+export type RateLimitEnv = SharedStoreEnv;
 
 /**
- * Build the rate-limit store for the current environment, applying the
- * selection rules. Throws loudly when neither a shared store nor the explicit
- * safe-environment flag is configured — refusing to start is safer than
- * running with an in-memory counter that only looks like protection.
+ * Build the rate-limit store for the current environment, applying the shared
+ * selection rules (lib/shared-store.ts sharedStoreSelection). Throws loudly when
+ * neither a shared store nor the explicit safe-environment flag is configured —
+ * refusing to start is safer than running with an in-memory counter that only
+ * looks like protection.
  */
 export function createRateLimitStore(
   env: RateLimitEnv = process.env as RateLimitEnv,
   fetchImpl: FetchLike = fetch as unknown as FetchLike,
 ): CounterStore {
-  const url = readSecret("RATE_LIMIT_STORE_URL", env)?.trim();
-  if (url) {
-    const token = readSecret("RATE_LIMIT_STORE_TOKEN", env)?.trim();
-    if (!token) {
-      throw new Error(
-        "RATE_LIMIT_STORE_URL is set but RATE_LIMIT_STORE_TOKEN is missing. " +
-          "The shared rate-limit store requires both.",
-      );
-    }
-    return new RedisRestRateLimitStore(url, token, fetchImpl);
-  }
-
-  const deployed = (env.VERCEL_ENV ?? "").trim().length > 0;
-
-  if (env.RATE_LIMIT_ALLOW_IN_MEMORY === "true") {
-    if (deployed) {
-      // The stand-in is refused HERE, not merely discouraged in a comment. A
-      // deployed instance that fell back to it would report rate limiting as
-      // working while enforcing nothing across instances.
-      throw new Error(
-        "RATE_LIMIT_STORE_URL is not set, and RATE_LIMIT_ALLOW_IN_MEMORY=true " +
-          `cannot be honoured on a deployed instance (VERCEL_ENV=${env.VERCEL_ENV}). ` +
-          "The in-memory counter is per-instance and resets on every cold " +
-          "start, so on serverless hosting it is not a slower limit — it is no " +
-          "limit. Set RATE_LIMIT_STORE_URL and RATE_LIMIT_STORE_TOKEN to a " +
-          "shared store (an Upstash-compatible Redis REST endpoint). Refusing " +
-          "to serve with rate limiting that does not hold.",
-      );
-    }
-    return new InMemoryRateLimitStore();
-  }
-
-  throw new Error(
-    "Rate limiting is not configured. Set RATE_LIMIT_STORE_URL (and " +
-      "RATE_LIMIT_STORE_TOKEN) to a shared store such as Upstash Redis. " +
-      "Only the safe test environment may set RATE_LIMIT_ALLOW_IN_MEMORY=true " +
-      "to use the in-memory stand-in. Refusing to start with no rate limiting.",
-  );
+  const selected = sharedStoreSelection(env);
+  if (selected.kind === "rest") return new RedisRestRateLimitStore(selected.url, selected.token, fetchImpl);
+  return new InMemoryRateLimitStore();
 }
 
 // Process-wide singleton so every route bundle shares one store (and, for the

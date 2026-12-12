@@ -328,15 +328,16 @@ describe("store counters (lib/rate-limit.ts)", () => {
   it("the shared store counts with one INCRBY (and one EXPIRE on a window's first hit)", async () => {
     const calls: string[] = [];
     let n = 0;
-    const fetchImpl: FetchLike = async (url) => {
-      calls.push(url.replace("https://store.example/", ""));
-      const cmd = url.split("/")[3];
+    const fetchImpl: FetchLike = async (_url, init) => {
+      const args = JSON.parse(init?.body ?? "[]") as string[];
+      calls.push(args.join(" "));
+      const cmd = args[0];
       return { ok: true, status: 200, json: async () => ({ result: cmd === "incrby" ? ++n : cmd === "get" ? null : "OK" }) };
     };
     const redis = new RedisRestRateLimitStore("https://store.example", "t", fetchImpl, () => T0);
     expect(await redis.add("rl:x", 1, 60)).toBe(1);
     expect(await redis.add("rl:x", 1, 60)).toBe(2);
-    expect(calls).toEqual([`incrby/rl%3Ax%3Aw60%3A${T0 / 60_000}/1`, `expire/rl%3Ax%3Aw60%3A${T0 / 60_000}/60`, `incrby/rl%3Ax%3Aw60%3A${T0 / 60_000}/1`]);
+    expect(calls).toEqual([`incrby rl:x:w60:${T0 / 60_000} 1`, `expire rl:x:w60:${T0 / 60_000} 60`, `incrby rl:x:w60:${T0 / 60_000} 1`]);
     expect(await redis.heldUntil("abuse:ban:x")).toBe(0);
   });
 
