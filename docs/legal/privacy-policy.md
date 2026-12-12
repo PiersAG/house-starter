@@ -31,9 +31,10 @@ This list is produced from the app's own data map, so it names everything the ap
 - Audit trail of account changes: who changed what on your account and when, with the old and new value (for an email change, both addresses).
 - Records kept after deletion: invoice and dispute amounts and dates, against your old account id; your old account id and database id, and the dates of the deletion.
 - Usage records: which of the app's counted actions you performed, how many and when — never what the action contained.
-- Your own data: your workspace's name; the settings you chose; the history of changes you made to your records; the payment requests you raise: each client's name and email, what it is for, the amount, and whether and when it was paid, with Stripe's fee; your conversations with your clients: each client's name and email, who wrote first and when; the messages you and your clients write, and when.
+- Your own data: your workspace's name; the settings you chose; the history of changes you made to your records; the payment requests you raise: each client's name and email, what it is for, the amount, and whether and when it was paid, with Stripe's fee; your conversations with your clients: each client's name and email, who wrote first and when; the messages you and your clients write, and when; the services you offer: their names, lengths, prices and places per session; your weekly availability: days, times, your time zone and where sessions happen; the times you have blocked out, with an optional note; the clients who may book with you: each one's name and email; your clients' bookings: who, when, where (a client's address for a session at their premises), whether paid, cancelled or paid back.
 - Payment service records: which Stripe account is yours for taking your clients' payments, and whether Stripe has switched its payments and payouts on; a scrambled copy of each payment link you made, with the request it opens.
 - Messaging service records: a scrambled copy of each private link to a conversation, and of your contact link.
+- Booking service records: a scrambled copy of each private booking link, your calendar feed link and your open booking link.
 - Messages waiting to be sent: emails and other work the app does for you after answering: who an email goes to and what it says, kept locked (encrypted) until it is sent, and whether it worked.
 - Credits you bought: the packs of credits you bought and the credits you spent from them, with when.
 - Rate-limit counters: Your IP address and account id, as request counters.
@@ -54,9 +55,10 @@ This list is produced from the app's own data map, so it names everything the ap
 - Audit trail of account changes: To prove what changed on your account, when and by whom (plan, email, deletion and permission changes).
 - Records kept after deletion: The records the law requires the business to keep after your account is deleted. The ids of deleted accounts, so a restored backup can be deleted again.
 - Usage records: To measure how the app is used, and to charge for usage if your plan is priced that way.
-- Your own data: Your workspace's name. The choices you make in the app's settings. The history of changes to your records, so a mistake can be undone. To ask your clients for payment and show you who has paid. To let you and your clients write to each other in the app.
+- Your own data: Your workspace's name. The choices you make in the app's settings. The history of changes to your records, so a mistake can be undone. To ask your clients for payment and show you who has paid. To let you and your clients write to each other in the app. To let your clients book sessions with you in the app.
 - Payment service records: To send your clients' payments to your own Stripe account. To open the right payment request when your client follows your link.
 - Messaging service records: To open the right conversation when your client follows your link.
+- Booking service records: To open the right booking page when your client follows your link.
 - Messages waiting to be sent: To answer you at once and do slower work, such as sending emails, straight afterwards, trying again if it fails.
 - Credits you bought: To keep the credits you paid for until you use them.
 
@@ -76,6 +78,7 @@ This list is produced from the app's own data map, so it names everything the ap
 - Your own data: to provide the service you signed up for (contract).
 - Payment service records: to provide the service you signed up for (contract).
 - Messaging service records: to provide the service you signed up for (contract).
+- Booking service records: to provide the service you signed up for (contract).
 - Messages waiting to be sent: to provide the service you signed up for (contract).
 - Credits you bought: to provide the service you signed up for (contract).
 
@@ -114,9 +117,10 @@ These services handle it on our behalf, under a data processing agreement with e
 - Audit trail of account changes: 6 years; it cannot be changed or deleted before then.
 - Records kept after deletion: Until the expiry date each record carries (6 years for tax records). As long as backups that predate the deletion exist; the ids name nobody once the account is gone.
 - Usage records: 2 years.
-- Your own data: While your account is open. While your account is open, or until you delete the conversation.
+- Your own data: While your account is open. While your account is open, or until you delete the conversation. While your account is open, or until you remove the rule. While your account is open, or until you remove it.
 - Payment service records: While your account is open.
 - Messaging service records: While your account is open, or until you delete the conversation.
+- Booking service records: While your account is open.
 - Messages waiting to be sent: 30 days.
 - Credits you bought: While your account is open.
 

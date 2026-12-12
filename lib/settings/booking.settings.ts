@@ -1,7 +1,7 @@
 // BOOKING capability settings (settings-registry-spec §6 · BOOKING, flag:
-// `booking`). Registered now, HIDDEN behind the `booking` flag because the
-// booking capability is not built yet (see wiki/specs/booking-requirement-spec).
-// Defaults encode the CEO's decided policies 1–7 (18 Jul 2026).
+// `booking`), HIDDEN while the `booking` flag is off. Read by lib/booking/policy.ts
+// (app-business-core #371, docs/booking.md). Defaults encode the CEO's decided
+// policies 1–7 (18 Jul 2026).
 
 import type { SettingDefinition } from "@/lib/settings/types";
 

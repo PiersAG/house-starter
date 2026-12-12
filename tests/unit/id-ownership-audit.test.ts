@@ -77,6 +77,14 @@ const NOT_A_RECORD_ID: Record<string, string> = {
     "[id] is a conversation in the caller's own workspace database, opened by getTenantDb() from the session (issue 402).",
   "app/api/messages/c/[token]/route.ts":
     "token is a client's private link, looked up by its hash in message_links, which names the workspace and the conversation (lib/comms/links.ts); the caller chooses neither (issue 402).",
+  "app/api/bookings/[id]/route.ts":
+    "[id] is a booking in the caller's own workspace database, opened by getTenantDb() from the session (issue 371): another workspace's booking is not in that database at all, and a booking belongs to the business, not to one user of it.",
+  "app/api/bookings/c/[token]/route.ts":
+    "token is a client's private booking link, looked up by its hash in booking_links, which names the workspace and the client (lib/booking/links.ts); a booking id posted with it is read only from that client's own bookings (lib/booking/client.ts ownBooking) (issue 371).",
+  "app/api/bookings/p/[token]/route.ts":
+    "token is the open booking page's link, looked up by its hash in booking_links, which names the workspace (lib/booking/links.ts); the caller chooses no record (issue 371).",
+  "app/api/bookings/ics/[token]/route.ts":
+    "token is the owner's calendar feed link, looked up by its hash in booking_links, which names the workspace (lib/booking/links.ts); the caller chooses no record (issue 371).",
   "app/reset-password/page.tsx":
     "token is a single-use secret from a reset link, looked up by its hash and bound to its account (lib/password-reset.ts), not a record id chosen by the caller.",
 };

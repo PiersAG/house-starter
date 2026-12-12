@@ -21,6 +21,7 @@ import { deletionCompletedTemplate, deletionRequestedTemplate } from "@/lib/emai
 import { jobDoneTemplate } from "@/lib/email/templates/jobs";
 import { disputeOpenedTemplate, paymentFailedTemplate, paymentReceiptTemplate } from "@/lib/email/templates/billing";
 import { newSignInTemplate } from "@/lib/session/notify";
+import { bookingClientTemplate, bookingOwnerTemplate } from "@/lib/email/templates/booking";
 import { PermanentJobError, registerJobKind } from "@/lib/jobs/registry";
 import { submitJob, type SubmittedJob } from "@/lib/jobs/queue";
 import type { JsonObject, JsonValue } from "@/lib/jobs/seal";
@@ -50,6 +51,9 @@ export function emailTemplates(): Record<string, EmailTemplate<any>> {
       paymentReceiptTemplate,
       paymentFailedTemplate,
       disputeOpenedTemplate,
+      // Booking confirmations, cancellations and reminders (app-business-core issue 371).
+      bookingClientTemplate,
+      bookingOwnerTemplate,
     ].map((t) => [t.name, t]),
   );
 }

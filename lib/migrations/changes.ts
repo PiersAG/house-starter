@@ -28,6 +28,7 @@ import { COMMS_SCHEMA_CHANGES } from "@/lib/migrations/changes-comms";
 import { JOBS_SCHEMA_CHANGES } from "@/lib/migrations/changes-jobs";
 import { PRICING_SCHEMA_CHANGES } from "@/lib/migrations/changes-pricing";
 import { LOCALE_SCHEMA_CHANGES } from "@/lib/migrations/changes-locale";
+import { BOOKING_SCHEMA_CHANGES } from "@/lib/migrations/changes-booking";
 
 export type Plane = "catalog" | "tenant";
 
@@ -429,4 +430,6 @@ export const SCHEMA_CHANGES: SchemaChange[] = [
   ...PRICING_SCHEMA_CHANGES,
   // Local formats and time zones (issue 522): kept beside this list, like messaging.
   ...LOCALE_SCHEMA_CHANGES,
+  // Booking (issue 371): kept beside this list, like messaging.
+  ...BOOKING_SCHEMA_CHANGES,
 ];

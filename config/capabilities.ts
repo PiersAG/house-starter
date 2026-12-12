@@ -19,12 +19,15 @@
 //     exists. Do NOT conflate this with subscription_billing: the owner→factory
 //     Stripe subscription is KERNEL (config/kernel.ts, always on) — the WP1
 //     failed-payment grace window belongs to it, not to this flag.
-//   • booking  OFF — capability not built yet (spec drafted).
+//   • booking  OFF — BUILT in the template except its refund call (app-business-core #371,
+//     docs/booking.md): services, weekly availability, holds paid through client payments,
+//     requests, cancellations, classes, the calendar feed. Marked not built below until its
+//     refund call and that call's permission row are installed by their own locked step.
 //   • comms    OFF — BUILT (app-business-core #402; wiki/specs/comms-capability-spec.md
 //     in app-business-core): owner↔client conversations reached by clients through a
 //     private link, and the one notice policy. See docs/comms.md.
 //
-// booking is also NOT BUILT — see `builtCapabilities` below, which
+// booking is NOT YET MARKED BUILT — see `builtCapabilities` below, which
 // is the machine-readable form of the "not built" notes above and is what stops
 // the control centre offering a switch that leads nowhere.
 //
@@ -75,7 +78,8 @@ export const enabledCapabilities: Record<CapabilityFlag, boolean> = {
 export const builtCapabilities: Record<CapabilityFlag, boolean> = {
   // Client-pay checkout, payment requests, payments-due board. Built (#401).
   payments: true,
-  // Calendar, availability model, booking records. Not built (spec drafted).
+  // Booking (#371): built in lib/booking/ except its refund call, a placeholder until the
+  // locked step that lists it in lib/billing/permissions.ts flips this to true.
   booking: false,
   // Conversations, clients' private links and the notice policy (#402). Built; off by default.
   comms: true,

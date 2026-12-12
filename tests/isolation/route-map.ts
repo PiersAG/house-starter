@@ -159,6 +159,21 @@ export const ROUTE_EXCLUSIONS: { prefix: string; reason: string }[] = [
       "a client's private link to their conversation, reached without a session by an unguessable token; only the token's hash is stored, and the token alone finds the workspace and the conversation (issue 402)",
   },
   {
+    prefix: "/api/bookings/c",
+    reason:
+      "a client's private booking link, reached without a session by an unguessable token; only the token's hash is stored, and the token alone finds the workspace and the client, who sees only their own bookings (issue 371)",
+  },
+  {
+    prefix: "/api/bookings/p",
+    reason:
+      "the open booking page, reached without a session by an unguessable token; it takes bookings only while the owner has opened booking to everyone, and only hands each booker their own private link (issue 371)",
+  },
+  {
+    prefix: "/api/bookings/ics",
+    reason:
+      "the owner's read-only calendar feed, read by a calendar app without a session by an unguessable token; only the token's hash is stored, and making a new feed link stops the old one (issue 371)",
+  },
+  {
     prefix: "/api/health",
     reason: "deliberately unauthenticated liveness probe, holds no tenant data",
   },
@@ -243,6 +258,18 @@ export const WRITABLE_ROUTE_EXEMPTIONS: { path: string; reason: string }[] = [
       "It reads no session; the workspace and the conversation come only from the token's hash in the " +
       "catalog (lib/comms/links.ts), never from the caller, so a signed-in tenant-A caller has no other " +
       "tenant's data to reach through it without that tenant's link (issue 402).",
+  },
+  {
+    path: "/api/bookings/c/[token]",
+    reason:
+      "A client books, pays, cancels or moves a booking here without a session. It reads no session; the workspace and the client come only from the token's hash in the catalog " +
+      "(lib/booking/links.ts), never from the caller, and a client reaches only their own bookings, so a signed-in tenant-A caller has no other tenant's data to reach through it without that tenant's link (issue 371).",
+  },
+  {
+    path: "/api/bookings/p/[token]",
+    reason:
+      "Someone books through the owner's open booking page here without a session. It reads no session; the workspace comes only from the token's hash in the catalog " +
+      "(lib/booking/links.ts), it only makes a new client in that workspace and returns their own link, and it refuses while booking is not open to everyone (issue 371).",
   },
   {
     path: "/api/payments/webhook",

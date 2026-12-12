@@ -5,7 +5,8 @@
 import type { DataMapEntry } from "@/config/personal-data-types";
 import { PAYMENTS_DATA_MAP } from "@/config/personal-data-payments";
 import { COMMS_DATA_MAP } from "@/config/personal-data-comms";
+import { BOOKING_DATA_MAP } from "@/config/personal-data-booking";
 import { JOBS_DATA_MAP } from "@/config/personal-data-jobs";
 import { PRICING_DATA_MAP } from "@/config/personal-data-pricing";
 
-export const FEATURE_DATA_MAP: Record<string, DataMapEntry> = { ...PAYMENTS_DATA_MAP, ...COMMS_DATA_MAP, ...JOBS_DATA_MAP, ...PRICING_DATA_MAP };
+export const FEATURE_DATA_MAP: Record<string, DataMapEntry> = { ...PAYMENTS_DATA_MAP, ...COMMS_DATA_MAP, ...BOOKING_DATA_MAP, ...JOBS_DATA_MAP, ...PRICING_DATA_MAP };

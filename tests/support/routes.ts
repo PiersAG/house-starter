@@ -49,6 +49,8 @@ export const PAGE_ROUTES: Record<string, PageRoute> = {
   "/dashboard/payments": { visit: "/dashboard/payments", signedOut: false, requiresFlag: "payments" },
   // Behind the `comms` capability (issue 402), the same way.
   "/dashboard/messages": { visit: "/dashboard/messages", signedOut: false, requiresFlag: "comms" },
+  // Behind the `booking` capability (issue 371), the same way.
+  "/dashboard/bookings": { visit: "/dashboard/bookings", signedOut: false, requiresFlag: "booking" },
   "/dashboard/settings": { visit: "/dashboard/settings", signedOut: false },
   "/legal/dpa": { visit: "/legal/dpa", signedOut: true },
   "/legal/service-agreement": { visit: "/legal/service-agreement", signedOut: true },

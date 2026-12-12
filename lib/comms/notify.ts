@@ -7,8 +7,9 @@
 //   message      — a new message. Off with comms.direct_messaging_enabled; the person's
 //                  channels apply, and no email inside their quiet hours (the message
 //                  waits on their page).
-//   reminder     — only when comms.reminders_enabled is on (default off). Nothing sends a
-//                  reminder in version 0: there is no job queue yet (#786). Nothing chases.
+//   reminder     — only when comms.reminders_enabled is on (default off). Booking sends
+//                  one a day before a session through the job queue (#371, #786), held past
+//                  quiet hours. Nothing chases.
 //
 // In-app is always on: the conversation page and its unread count are the in-app channel.
 

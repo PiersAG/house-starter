@@ -93,6 +93,18 @@ export const ROUTE_LIMITS = {
     public: false,
   },
   "messages.client": { perClient: { limit: 20, windowSeconds: 60 }, public: true },
+  // Booking (app-business-core #371). The owner's set-up and booking writes; a client's private
+  // booking link and the open booking page, which are public (no sign-in) and can make bookings,
+  // so they get a modest per-address ceiling (each client may also have only a few bookings
+  // waiting at once, lib/booking/policy.ts); the owner's calendar feed, which a calendar app
+  // re-reads every few minutes to hours.
+  "bookings.write": {
+    perClient: { limit: 30, windowSeconds: 60 },
+    perAccount: { limit: 30, windowSeconds: 60 },
+    public: false,
+  },
+  "bookings.client": { perClient: { limit: 20, windowSeconds: 60 }, public: true },
+  "bookings.calendar": { perClient: { limit: 30, windowSeconds: 60 }, public: true },
   // Settings and tenant reads/writes.
   "settings.read": {
     perClient: { limit: 120, windowSeconds: 60 },
