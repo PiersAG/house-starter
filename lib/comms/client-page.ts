@@ -10,13 +10,11 @@ import "server-only";
 import { html, type SafeHtml } from "@/lib/email/templates/html";
 import { BODY_MAX, NAME_MAX } from "@/lib/comms/input";
 import type { Message, MessageThread } from "@/lib/schema";
+import { formatDateTime, type LocaleContext } from "@/lib/locale/format";
 
 const FIELD = "display:block;width:100%;box-sizing:border-box;margin-top:.25rem;padding:.5rem;font:inherit;border:1px solid #71717a;border-radius:.375rem";
 const BUTTON = "margin-top:.75rem;padding:.5rem 1rem;font:inherit;background:#18181b;color:#ffffff;border:0;border-radius:.375rem";
 
-function when(d: Date): string {
-  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d) + " UTC";
-}
 
 export function pageResponse(status: number, title: string, appName: string, body: SafeHtml): Response {
   const doc = html`<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -47,10 +45,12 @@ export function threadBody(v: {
   action: string;
   error: string | null;
   saved: boolean;
+  /** The client's region and time zone (issue 522). */
+  reader: LocaleContext;
 }): SafeHtml {
   const items = v.messages.map(
     (m) => html`<li style="margin:0 0 1rem;padding:.75rem;border:1px solid #d4d4d8;border-radius:.5rem">
-<p style="margin:0;font-size:.85rem;color:#52525b">${m.sender === "owner" ? v.fromName : "You"} · ${when(m.createdAt)}</p>
+<p style="margin:0;font-size:.85rem;color:#52525b">${m.sender === "owner" ? v.fromName : "You"} · ${formatDateTime(m.createdAt, v.reader)}</p>
 <p style="margin:.25rem 0 0;white-space:pre-wrap">${m.body}</p></li>`,
   );
   const write = v.canWrite

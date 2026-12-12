@@ -72,19 +72,6 @@ export function assessSignIn(input: {
   return "unfamiliar";
 }
 
-/** The hour (0–23) at `atMs` in `timezone`, or null when the zone is unknown. */
-export function localHour(timezone: string | null, atMs: number): number | null {
-  if (!timezone) return null;
-  try {
-    const h = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: timezone })
-      .format(new Date(atMs));
-    const n = Number(h);
-    /* v8 ignore next -- defensive: an h23 hour is always "00"–"23" */
-    return Number.isInteger(n) ? n : null;
-  } catch {
-    return null;
-  }
-}
 
 /** True for a local hour in the unusual window (by default midnight to 5 a.m.). */
 export function isUnusualHour(hour: number | null): boolean {

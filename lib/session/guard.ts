@@ -13,7 +13,8 @@ import { ACTION_SENSITIVITY, type GuardedAction } from "@/config/data-sensitivit
 import { currentRequestContext, type RequestContext } from "@/lib/session/context";
 import { getSessionRecord, isKnownDevice } from "@/lib/session/records";
 import { evaluateAccess, type AccessDecision } from "@/lib/session/policy";
-import { isUnusualHour, localHour } from "@/lib/session/risk";
+import { isUnusualHour } from "@/lib/session/risk";
+import { localHour } from "@/lib/locale/time-zone";
 import { clientReputation } from "@/lib/abuse/route-limit";
 import { logSecurityEvent } from "@/lib/security-log";
 import { loginPathFor } from "@/lib/session/return-path";

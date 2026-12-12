@@ -21,6 +21,8 @@ import { deactivationOf } from "@/lib/privacy/deletion";
 import { enforceTwoStep } from "@/lib/mfa/enforce";
 import { SessionExpiryWarning } from "@/components/session/SessionExpiryWarning";
 import { sessionTiming } from "@/lib/session/expiry";
+import { storedLocale } from "@/lib/locale/resolve";
+import { BrowserTimeZone } from "@/app/account/RegionForm";
 
 export default async function DashboardLayout({
   children,
@@ -38,6 +40,9 @@ export default async function DashboardLayout({
   }
   // The session-expiry warning (issue 525): 60 seconds before the session ends.
   const timing = session?.user?.id ? await sessionTiming() : null;
+  // The first signed-in visit stores the browser's time zone, so every date and every email
+  // held for a local time follows the person's own clock (issue 522).
+  const zoneUnknown = session?.user?.id ? !(await storedLocale(catalogDb, session.user.id)).timeZone : false;
   // `@container/page` makes this segment a container context, so any component
   // rendered under /dashboard can size itself against the space the PAGE gives
   // it rather than against the window (card 2.3.15, docs/responsive.md). It is
@@ -55,6 +60,7 @@ export default async function DashboardLayout({
     <div className="@container/page">
       <AppNav />
       <div className="pb-24 @roomy/page:pb-0">{children}</div>
+      {zoneUnknown ? <BrowserTimeZone /> : null}
       {timing ? <SessionExpiryWarning expiresAt={timing.expiresAt} maxAgeSeconds={timing.maxAgeSeconds} /> : null}
     </div>
   );

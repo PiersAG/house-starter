@@ -18,6 +18,7 @@ import { and, eq } from "drizzle-orm";
 import { getSetting } from "@/lib/settings/resolver";
 import type { SettingsStores } from "@/lib/settings/types";
 import { queueEmail } from "@/lib/jobs/email";
+import { isTimeZone, parseClock, secondsUntilLocalTime, zoneParts } from "@/lib/locale/time-zone";
 import { commsClientNoticeTemplate, commsOwnerNoticeTemplate } from "@/lib/email/templates/comms";
 import { tenantMeta, users } from "@/lib/schema";
 import type { AppDatabase } from "@/lib/users";
@@ -40,7 +41,6 @@ export interface NoticePrefs {
   quietHours: unknown;
 }
 
-const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /** The channels a stored value names; anything unreadable means in-app only (never email on a guess). */
 export function readChannels(value: unknown): Set<Channel> {
@@ -56,44 +56,24 @@ export function readQuietHours(value: unknown): QuietHours | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const { start, end, timeZone } = value as Record<string, unknown>;
   if (typeof start !== "string" || typeof end !== "string" || typeof timeZone !== "string") return null;
-  if (!HHMM.test(start) || !HHMM.test(end) || start === end) return null;
-  try {
-    new Intl.DateTimeFormat("en-GB", { timeZone }).format(0);
-  } catch {
-    return null;
-  }
+  if (!parseClock(start) || !parseClock(end) || start === end) return null;
+  if (!isTimeZone(timeZone)) return null;
   return { start, end, timeZone };
 }
 
 /** True when `now` falls inside the window (which may run past midnight). */
 export function insideQuietHours(q: QuietHours, now: Date): boolean {
-  const local = new Intl.DateTimeFormat("en-GB", {
-    timeZone: q.timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(now);
+  const p = zoneParts(now, q.timeZone);
+  const local = `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
   return q.start < q.end ? local >= q.start && local < q.end : local >= q.start || local < q.end;
 }
 
-/** Minutes past midnight of an "HH:MM" time. */
-function minutesOf(hhmm: string): number {
-  return Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-}
-
-/** Seconds from `now` until the window ends, in the window's own time zone. */
+/**
+ * Seconds from `now` until the window ends, in the window's own time zone — the real gap,
+ * across a clock change (issue 522: lib/locale/time-zone.ts).
+ */
 export function secondsUntilQuietEnds(q: QuietHours, now: Date): number {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: q.timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const part = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
-  const nowSeconds = part("hour") * 3600 + part("minute") * 60 + part("second");
-  const endSeconds = minutesOf(q.end) * 60;
-  return ((endSeconds - nowSeconds + 86_400) % 86_400) || 86_400;
+  return secondsUntilLocalTime(now, q.end, q.timeZone);
 }
 
 /**

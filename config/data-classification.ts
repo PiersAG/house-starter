@@ -56,6 +56,9 @@ export const DATA_CLASSIFICATION: Record<string, Record<string, ColumnClass>> = 
     deactivatedAt: internal,
     deletionDueAt: own,
     signupPendingSince: internal,
+    // Issue 522: the account's own region and time zone, shown back to them on /account.
+    locale: own,
+    timeZone: own,
   },
   revokedSessions: { id: internal, jti: internal, userId: internal, revokedAt: internal },
   // Issues 506, 519, 741: one row per signed-in device. The owner sees their own

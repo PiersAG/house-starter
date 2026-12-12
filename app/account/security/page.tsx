@@ -7,6 +7,8 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { catalogDb } from "@/lib/catalog";
+import { formatDateTime } from "@/lib/locale/format";
+import { requestLocaleContext } from "@/lib/locale/resolve";
 import { SESSION_POLICY } from "@/config/sessions";
 import { activeSessions } from "@/lib/session/records";
 import { isMfaActive } from "@/lib/mfa/enrollment";
@@ -17,12 +19,13 @@ import { endDeviceAction, signOutEverywhereAction } from "./actions";
 
 export const metadata = { title: "Sign-in and security" };
 
-const WHEN = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
 export default async function AccountSecurityPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=%2Faccount%2Fsecurity");
   const userId = session.user.id;
+  // Times in the person's own time zone and region (issue 522).
+  const reader = await requestLocaleContext(catalogDb, userId);
   const [devices, twoStepActive] = await Promise.all([
     activeSessions(catalogDb, userId),
     isMfaActive(catalogDb, userId),
@@ -69,7 +72,7 @@ export default async function AccountSecurityPage() {
                     {current ? " — this device" : ""}
                   </p>
                   <p className="text-text-secondary">
-                    {d.country ? `${d.country} · ` : ""}last used {WHEN.format(d.lastSeenAt)} UTC
+                    {d.country ? `${d.country} · ` : ""}last used {formatDateTime(d.lastSeenAt, reader)}
                   </p>
                 </div>
                 {current ? null : (

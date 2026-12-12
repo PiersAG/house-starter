@@ -15,55 +15,7 @@
 import type { EmailTemplate } from "@/lib/email/send";
 import { html, safeUrl, type SafeHtml } from "@/lib/email/templates/html";
 import { renderLayout } from "@/lib/email/templates/layout";
-
-/** Currencies Stripe counts in whole units (no minor unit), per Stripe's list. */
-const ZERO_DECIMAL = new Set([
-  "bif",
-  "clp",
-  "djf",
-  "gnf",
-  "jpy",
-  "kmf",
-  "krw",
-  "mga",
-  "pyg",
-  "rwf",
-  "ugx",
-  "vnd",
-  "vuv",
-  "xaf",
-  "xof",
-  "xpf",
-]);
-
-/** Stripe amount (minor units) + currency → "£12.00". Falls back to "12.00 XYZ". */
-export function formatMoney(amount: number, currency: string): string {
-  const code = currency.toLowerCase();
-  const value = ZERO_DECIMAL.has(code) ? amount : amount / 100;
-  try {
-    return new Intl.NumberFormat("en-GB", {
-      style: "currency",
-      currency: code.toUpperCase(),
-    }).format(value);
-  } catch {
-    return `${value.toFixed(ZERO_DECIMAL.has(code) ? 0 : 2)} ${code.toUpperCase()}`;
-  }
-}
-
-/**
- * A date as "1 November 2026" (UTC, so the email reads the same everywhere). It may come as
- * text (an ISO date): emails sent through the background queue keep their data as plain
- * JSON (lib/jobs/email.ts), where a Date becomes text.
- */
-export function formatDay(when: Date | string): string {
-  const date = typeof when === "string" ? new Date(when) : when;
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(date);
-}
+import { formatDate, formatMoney, formatNumber } from "@/lib/locale/format";
 
 function button(url: string, label: string): SafeHtml {
   return html`<p style="margin:0 0 24px"><a href="${safeUrl(url)}" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-size:15px">${label}</a></p>`;
@@ -84,9 +36,9 @@ export interface PaymentReceiptData {
 
 export const paymentReceiptTemplate: EmailTemplate<PaymentReceiptData> = {
   name: "payment-receipt",
-  render({ appName, amount, currency, paidAt, invoiceUrl, credits }) {
-    const money = formatMoney(amount, currency);
-    const day = formatDay(paidAt);
+  render({ appName, amount, currency, paidAt, invoiceUrl, credits }, reader) {
+    const money = formatMoney(amount, currency, reader);
+    const day = formatDate(paidAt, reader);
     const what = credits ? `${credits} credits have been added to your account.` : "Your subscription is active.";
     const subject = `Receipt: ${money} paid to ${appName}`;
     const bodyHtml = html`
@@ -146,11 +98,11 @@ export const paymentFailedTemplate: EmailTemplate<PaymentFailedData> = {
     updateCardUrl,
     payNowUrl,
     nextAttemptAt,
-  }) {
-    const money = formatMoney(amount, currency);
+  }, reader) {
+    const money = formatMoney(amount, currency, reader);
     const subject = `${FAILED_SUBJECT[step]} (${appName})`;
     const retry = nextAttemptAt
-      ? `We will try your card again on ${formatDay(nextAttemptAt)}.`
+      ? `We will try your card again on ${formatDate(nextAttemptAt, reader)}.`
       : "We will not try your card again automatically.";
     const lead =
       step === 1
@@ -217,13 +169,13 @@ export const disputeOpenedTemplate: EmailTemplate<DisputeOpenedData> = {
     disputeId,
     disputes90d,
     paidInvoices90d,
-  }) {
-    const money = formatMoney(amount, currency);
+  }, reader) {
+    const money = formatMoney(amount, currency, reader);
     const due = evidenceDueBy
-      ? formatDay(evidenceDueBy)
+      ? formatDate(evidenceDueBy, reader)
       : "the date shown in Stripe";
     const rate = paidInvoices90d > 0 ? disputes90d / paidInvoices90d : 1;
-    const ratePct = `${(rate * 100).toFixed(2)}%`;
+    const ratePct = formatNumber(rate, reader, { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const warn = rate >= DISPUTE_RATE_WARNING;
     const subject = `Action needed by ${due}: a customer disputed ${money} (${appName})`;
     const rateLine = `Disputes in the last 90 days: ${disputes90d} of ${paidInvoices90d} paid invoices (${ratePct}).${

@@ -18,7 +18,8 @@ import { accountState } from "@/lib/payments/service";
 import { listRequests } from "@/lib/payments/requests";
 import { STATE_COPY } from "@/lib/payments/account-state";
 import { ageDays, band, BAND_LABEL, sortForBoard, type Band } from "@/lib/payments/board";
-import { formatAmount } from "@/lib/payments/money";
+import { formatMoney } from "@/lib/locale/format";
+import { requestLocaleContext } from "@/lib/locale/resolve";
 import { PaymentsControls } from "./PaymentsControls";
 import { BoardDto } from "./dto";
 
@@ -51,6 +52,8 @@ export default async function PaymentsPage() {
   const linksOn = (await getSetting<boolean>(stores, "billing.payment_requests_enabled")) === true;
   const currency = await getSetting<string>(stores, "billing.currency");
   const now = new Date();
+  // Amounts in the owner's own region's way of writing money (issue 522).
+  const reader = await requestLocaleContext(catalogDb, session.user.id);
 
   const board = sortForBoard(await listRequests(tenant), now, thresholds).map((r) => {
     const b = band({ status: r.status, createdAt: r.createdAt }, now, thresholds);
@@ -58,14 +61,14 @@ export default async function PaymentsPage() {
       id: r.id,
       client: r.clientName,
       description: r.description,
-      amount: formatAmount(r.amount, r.currency),
+      amount: formatMoney(r.amount, r.currency, reader),
       repeats: r.recurringInterval,
       age: ageDays(r.createdAt, now),
       band: b,
       bandLabel: BAND_LABEL[b],
       bandStyle: BAND_STYLE[b],
-      fee: r.fee != null ? formatAmount(r.fee, r.currency) : null,
-      net: r.net != null ? formatAmount(r.net, r.currency) : null,
+      fee: r.fee != null ? formatMoney(r.fee, r.currency, reader) : null,
+      net: r.net != null ? formatMoney(r.net, r.currency, reader) : null,
       linkable: r.status === "due" && r.stripePriceId != null && linksOn,
     };
   });

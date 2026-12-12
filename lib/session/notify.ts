@@ -19,6 +19,7 @@ import type { EmailTemplate } from "@/lib/email/send";
 import { queueEmail } from "@/lib/jobs/email";
 import { html, safeUrl } from "@/lib/email/templates/html";
 import { renderLayout } from "@/lib/email/templates/layout";
+import { formatDateTime } from "@/lib/locale/format";
 
 export const REVOKE_LINK_DAYS = 7;
 
@@ -64,14 +65,16 @@ export interface NewSignInData {
   appName: string;
   device: string;
   country: string;
-  whenUtc: string;
+  /** When, as an ISO time; written in the reader's own time zone (issue 522). */
+  at: string;
   revokeUrl: string;
   securityUrl: string;
 }
 
 export const newSignInTemplate: EmailTemplate<NewSignInData> = {
   name: "new-sign-in",
-  render({ appName, device, country, whenUtc, revokeUrl, securityUrl }) {
+  render({ appName, device, country, at, revokeUrl, securityUrl }, reader) {
+    const when = formatDateTime(at, reader);
     const link = safeUrl(revokeUrl);
     const security = safeUrl(securityUrl);
     const subject = `New sign-in to ${appName}`;
@@ -79,7 +82,7 @@ export const newSignInTemplate: EmailTemplate<NewSignInData> = {
       <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3">New sign-in to your account</h1>
       <p style="margin:0 0 16px;font-size:15px;line-height:1.6">
         Your account was signed in to from a device and a country it has not been
-        used from before: ${device}, in ${country}, at ${whenUtc} (UTC).
+        used from before: ${device}, in ${country}, at ${when}.
       </p>
       <p style="margin:0 0 16px;font-size:15px;line-height:1.6">If this was you, there is nothing to do.</p>
       <p style="margin:0 0 24px">
@@ -95,7 +98,7 @@ export const newSignInTemplate: EmailTemplate<NewSignInData> = {
     const text = [
       "New sign-in to your account",
       "",
-      `Your account was signed in to from a device and a country it has not been used from before: ${device}, in ${country}, at ${whenUtc} (UTC).`,
+      `Your account was signed in to from a device and a country it has not been used from before: ${device}, in ${country}, at ${when}.`,
       "",
       "If this was you, there is nothing to do. If it was not, sign that device out:",
       revokeUrl,

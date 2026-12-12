@@ -112,9 +112,7 @@ export const users = sqliteTable("users", {
    * `operator_setting_values`, which no app route writes at all.
    */
   role: text("role").notNull().default("owner"),
-  createdAt: integer("created_at", { mode: "timestamp" })
-    .notNull()
-    .default(sql`(unixepoch())`),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
   /**
    * Per-user session cutoff: any session that SIGNED IN before this instant is
    * dead. Set by a password reset (lib/password-reset.ts) and enforced at token
@@ -146,6 +144,17 @@ export const users = sqliteTable("users", {
    * Nullable with no default, so lib/migrate.ts::reconcileColumns can add it.
    */
   signupPendingSince: integer("signup_pending_since", { mode: "timestamp" }),
+  /**
+   * The account's region and time zone (app-business-core issue 522): the region (a BCP 47
+   * tag from config/locale.ts, "en-GB") every date, number and amount is written in, and the
+   * IANA time zone ("America/New_York") every date and time is shown in and every email held
+   * for a local time is sent in (lib/locale/). Set from the person's browser the first time
+   * they open the app signed in, and changed on /account. NULL = not known yet: the app's
+   * defaults (config/locale.ts) apply. Nullable with no default, so
+   * lib/migrate.ts::reconcileColumns can add them to an existing catalog.
+   */
+  locale: text("locale"),
+  timeZone: text("time_zone"),
 });
 
 /** The roles an account can hold inside its own tenant. */

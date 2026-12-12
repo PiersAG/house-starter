@@ -30,7 +30,7 @@ import { desc, eq } from "drizzle-orm";
 import type { AppDatabase } from "@/lib/users";
 import { auditEvents, billingDisputes, billingInvoices, subscriptions, users } from "@/lib/schema";
 import { refundPolicy, refundPolicyParagraphs } from "@/config/refund-policy";
-import { formatDay, formatMoney } from "@/lib/email/templates/billing";
+import { RECORD_LOCALE_CONTEXT, formatDate, formatMoney } from "@/lib/locale/format";
 
 export interface EvidencePack {
   disputeId: string;
@@ -76,13 +76,13 @@ export async function assembleEvidence(
         .all()
     : [];
 
-  const money = (n: number | null, c: string | null) => (n !== null && c ? formatMoney(n, c) : "unknown amount");
+  const money = (n: number | null, c: string | null) => (n !== null && c ? formatMoney(n, c, RECORD_LOCALE_CONTEXT) : "unknown amount");
   const policyUrl = `${opts.baseUrl.replace(/\/$/, "")}/refund-policy`;
   const fields: Record<string, string> = {};
   if (user) {
     fields.customer_email_address = user.email;
     if (user.name) fields.customer_name = user.name;
-    fields.service_date = `Account opened ${formatDay(user.createdAt)}; subscription ${sub?.status ?? "unknown"}.`;
+    fields.service_date = `Account opened ${formatDate(user.createdAt, RECORD_LOCALE_CONTEXT)}; subscription ${sub?.status ?? "unknown"}.`;
   }
   fields.product_description = `${opts.appName}: an online subscription service, used by signing in at ${opts.baseUrl}.`;
   fields.receipt = invoices.length
@@ -92,8 +92,8 @@ export async function assembleEvidence(
           [
             i.stripeInvoiceId,
             money(i.amountPaid ?? i.amountDue, i.currency),
-            i.status === "paid" && i.paidAt ? `paid ${formatDay(i.paidAt)}` : `status ${i.status}`,
-            i.receiptSentAt ? `receipt emailed ${formatDay(i.receiptSentAt)}` : "no receipt recorded",
+            i.status === "paid" && i.paidAt ? `paid ${formatDate(i.paidAt, RECORD_LOCALE_CONTEXT)}` : `status ${i.status}`,
+            i.receiptSentAt ? `receipt emailed ${formatDate(i.receiptSentAt, RECORD_LOCALE_CONTEXT)}` : "no receipt recorded",
             i.hostedInvoiceUrl ?? "",
           ]
             .filter(Boolean)
@@ -129,7 +129,7 @@ export async function assembleEvidence(
 export function renderEvidence(pack: EvidencePack): string {
   const out = [
     `Evidence for dispute ${pack.disputeId} (${pack.amount}, reason: ${pack.reason}, status: ${pack.status})`,
-    pack.evidenceDueBy ? `Send by: ${formatDay(pack.evidenceDueBy)}` : "Send by: the date shown in Stripe",
+    pack.evidenceDueBy ? `Send by: ${formatDate(pack.evidenceDueBy, RECORD_LOCALE_CONTEXT)}` : "Send by: the date shown in Stripe",
     "",
     "Paste each part into Stripe's dispute form under the field named:",
   ];

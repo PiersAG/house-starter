@@ -80,6 +80,13 @@ export const FORMS: Record<string, FormEntry> = {
     submit: /turn on two-step sign-in/i,
     typed: true,
   },
+  "region-and-time-zone": {
+    source: "app/account/RegionForm.tsx",
+    path: "/account",
+    signedIn: true,
+    submit: /save region and time zone/i,
+    typed: false,
+  },
   "delete-account": {
     source: "app/account/privacy/PrivacyActions.tsx",
     path: "/account/privacy",

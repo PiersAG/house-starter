@@ -79,6 +79,17 @@ answers with the job's id at once, and the page reads /api/jobs/[id] and sets
 config/jobs.ts maxRunSeconds; work that cannot fit is a CEO decision, not a
 longer limit. A failure that no retry can fix throws PermanentJobError.
 
+# Dates, times, numbers, money and addresses: one helper (app-business-core #522; docs/localisation.md)
+
+Never call Intl.DateTimeFormat, Intl.NumberFormat or toLocale*String in a page, an
+email or a route: format with lib/locale/format.ts (formatDate, formatTime,
+formatDateTime, formatNumber, formatMoney, formatAddress) and the reader's
+LocaleContext — requestLocaleContext() on a page, the `reader` an email template's
+render() is given. Work in a time zone only with lib/locale/time-zone.ts. A reminder
+for a local time is queueEmail(..., { userId, atLocalTime: "09:00" }), which reads
+the account's own time zone. Each account's region and time zone are users.locale
+and users.time_zone; the app's defaults are config/locale.ts.
+
 # Pricing options are switches, not prices (app-business-core #379; docs/pricing-options.md)
 
 Tiers, yearly prices, promotion codes, credits and regional prices are switches in

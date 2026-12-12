@@ -6,11 +6,10 @@ import {
   DISPUTE_RATE_WARNING,
   DUNNING_EMAILS,
   disputeOpenedTemplate,
-  formatDay,
-  formatMoney,
   paymentFailedTemplate,
   paymentReceiptTemplate,
 } from "@/lib/email/templates/billing";
+import { formatDate, formatMoney } from "@/lib/locale/format";
 
 describe("money and dates", () => {
   it("formats minor units, and zero-decimal currencies as whole units", () => {
@@ -21,8 +20,9 @@ describe("money and dates", () => {
   it("falls back for a code Intl does not know", () => {
     expect(formatMoney(1500, "zzzz")).toBe("15.00 ZZZZ");
   });
-  it("writes the day in words, in UTC", () => {
-    expect(formatDay(new Date("2026-11-01T23:30:00Z"))).toBe("1 November 2026");
+  it("writes the day in words, on the reader's own calendar (issue 522)", () => {
+    expect(formatDate(new Date("2026-11-01T23:30:00Z"))).toBe("1 November 2026");
+    expect(formatDate(new Date("2026-11-01T23:30:00Z"), { locale: "en-US", timeZone: "Australia/Sydney" })).toBe("November 2, 2026");
   });
 });
 

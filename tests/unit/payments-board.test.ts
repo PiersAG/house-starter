@@ -8,7 +8,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { ageDays, band, sortForBoard } from "@/lib/payments/board";
 import { connectState, flagsFromStripeAccount, STATE_COPY } from "@/lib/payments/account-state";
-import { breakdownFrom, formatAmount, parseAmount } from "@/lib/payments/money";
+import { breakdownFrom, parseAmount } from "@/lib/payments/money";
+import { formatMoney } from "@/lib/locale/format";
 import { checkoutMethods, TESTED_METHODS } from "@/lib/payments/methods";
 import { ALL_DEFINITIONS } from "@/lib/settings/registry";
 import { PAYMENT_PATHS } from "../e2e/payment-paths";
@@ -102,7 +103,7 @@ describe("amounts (W4.2)", () => {
     expect(parseAmount(" 1.00 ")).toBe(100);
     expect(parseAmount("10000.00")).toBe(1_000_000);
     for (const bad of ["0.99", "10000.01", "1,000", "£5", "5.", ".5", "1e3", "NaN"]) expect(parseAmount(bad), bad).toBeNull();
-    expect(formatAmount(2550, "GBP")).toBe("£25.50");
+    expect(formatMoney(2550, "GBP")).toBe("£25.50");
   });
 
   it("show gross, Stripe's fee and net, and refuse a balance that does not add up", () => {
