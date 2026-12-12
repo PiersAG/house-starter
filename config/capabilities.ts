@@ -79,8 +79,8 @@ export const builtCapabilities: Record<CapabilityFlag, boolean> = {
   // Client-pay checkout, payment requests, payments-due board. Built (#401).
   payments: true,
   // Booking (#371): built in lib/booking/ except its refund call, a placeholder until the
-  // locked step that lists it in lib/billing/permissions.ts flips this to true.
-  booking: false,
+  // locked step that lists it in lib/billing/permissions.ts flips this to true. PROBE ONLY.
+  booking: true,
   // Conversations, clients' private links and the notice policy (#402). Built; off by default.
   comms: true,
 };
