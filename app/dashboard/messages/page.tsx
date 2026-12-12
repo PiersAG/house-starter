@@ -16,21 +16,23 @@ import { getTenantDb } from "@/lib/tenant-context";
 import { getSetting } from "@/lib/settings/resolver";
 import { getThread, listMessages, listThreads } from "@/lib/comms/threads";
 import { MessagesControls } from "./MessagesControls";
+import { formatDateTime } from "@/lib/locale/format";
+import { requestLocaleContext } from "@/lib/locale/resolve";
 import { MessagesDto } from "./dto";
 
 export const metadata = { title: "Messages" };
 
 const ID = /^[0-9a-f-]{36}$/;
 
-function when(d: Date): string {
-  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d) + " UTC";
-}
 
 export default async function MessagesPage(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (!isCapabilityEnabled("comms")) notFound();
   const session = await auth();
   if (!session?.user) redirect("/login");
   const csrfToken = csrfTokenFor(session) ?? "";
+  // Times in the owner's own time zone and region (issue 522).
+  const reader = await requestLocaleContext(catalogDb, session.user.id);
+  const when = (d: Date) => formatDateTime(d, reader);
   const tenant = await getTenantDb();
   const stores = { tenant, catalog: catalogDb };
   const messagingOn = (await getSetting<boolean>(stores, "comms.direct_messaging_enabled")) === true;

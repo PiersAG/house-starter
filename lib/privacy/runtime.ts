@@ -8,6 +8,7 @@ import "server-only";
 import { getDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email/send";
 import { queueEmail } from "@/lib/jobs/email";
+import { formatDate } from "@/lib/locale/format";
 import {
   deletionCompletedTemplate,
   deletionRequestedTemplate,
@@ -42,16 +43,12 @@ async function listForSweep(tenantId: string): Promise<void> {
   }
 }
 
-/** "2 December 2026": the date as the emails and the page show it. */
-export function longDate(d: Date): string {
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-}
 
 /** The "we have received your request" email, through the background queue (issue 786). Never throws. */
 export async function sendDeletionRequested(email: string, deletionDueAt: Date, userId?: string | null): Promise<void> {
   try {
     // The account it is about, so the erasure removes the waiting email too (issue 1416).
-    await queueEmail(email, deletionRequestedTemplate, { eraseOn: longDate(deletionDueAt) }, { userId: userId ?? null });
+    await queueEmail(email, deletionRequestedTemplate, { eraseOn: deletionDueAt.toISOString() }, { userId: userId ?? null });
   } catch (e) {
     console.error("privacy: the deletion-request email failed", e instanceof Error ? e.message : e);
   }
@@ -60,7 +57,7 @@ export async function sendDeletionRequested(email: string, deletionDueAt: Date, 
 /** The "your data has been deleted" email: what is still kept, and until when. */
 export async function sendErasureConfirmation(email: string, result: ErasureResult): Promise<void> {
   const kept = result.retained.map(
-    (r) => `${r.count} ${r.table === "billingInvoices" ? "invoice" : "payment dispute"} record(s) until ${longDate(new Date(r.expiresAt))} (${r.legalBasis})`,
+    (r) => `${r.count} ${r.table === "billingInvoices" ? "invoice" : "payment dispute"} record(s) until ${formatDate(r.expiresAt)} (${r.legalBasis})`,
   );
   await sendEmail(email, deletionCompletedTemplate, { kept });
 }

@@ -27,6 +27,7 @@
 import { COMMS_SCHEMA_CHANGES } from "@/lib/migrations/changes-comms";
 import { JOBS_SCHEMA_CHANGES } from "@/lib/migrations/changes-jobs";
 import { PRICING_SCHEMA_CHANGES } from "@/lib/migrations/changes-pricing";
+import { LOCALE_SCHEMA_CHANGES } from "@/lib/migrations/changes-locale";
 
 export type Plane = "catalog" | "tenant";
 
@@ -314,19 +315,10 @@ export const SCHEMA_CHANGES: SchemaChange[] = [
     summary:
       "Hosting and accounts (Dispatch AG, house-starter #154; app-business-core #358, #757, #857): customer databases waiting for the factory's sweep, the email provider's delivery reports, and new accounts held switched off until their database is ready (each sign-up's tenant id is listed in tenant_orphans before its database is asked for).",
     adds: [
-      "email_events",
-      "email_events.bounce_kind",
-      "email_events.id",
-      "email_events.message_id",
-      "email_events.received_at",
-      "email_events.type",
-      "index:email_events_received_idx",
-      "tenant_orphans",
-      "tenant_orphans.cleared_at",
-      "tenant_orphans.reason",
-      "tenant_orphans.recorded_at",
-      "tenant_orphans.tenant_id",
-      "users.signup_pending_since",
+      "email_events", "email_events.bounce_kind", "email_events.id", "email_events.message_id",
+      "email_events.received_at", "email_events.type", "index:email_events_received_idx",
+      "tenant_orphans", "tenant_orphans.cleared_at", "tenant_orphans.reason",
+      "tenant_orphans.recorded_at", "tenant_orphans.tenant_id", "users.signup_pending_since",
     ],
     reverse:
       "DROP INDEX IF EXISTS email_events_received_idx;\nDROP TABLE IF EXISTS email_events;\nDROP TABLE IF EXISTS tenant_orphans;\nALTER TABLE users DROP COLUMN signup_pending_since;",
@@ -435,4 +427,6 @@ export const SCHEMA_CHANGES: SchemaChange[] = [
   ...JOBS_SCHEMA_CHANGES,
   // Credit top-ups (issue 379): kept beside this list, like messaging.
   ...PRICING_SCHEMA_CHANGES,
+  // Local formats and time zones (issue 522): kept beside this list, like messaging.
+  ...LOCALE_SCHEMA_CHANGES,
 ];

@@ -80,7 +80,7 @@ export async function onSessionStart(db: AppDatabase, token: JWT, deps: SessionH
           device: context.deviceLabel ?? "an unknown browser",
           // an unfamiliar sign-in always has a country (lib/session/risk.ts assessSignIn)
           country: String(context.country),
-          whenUtc: new Date().toISOString().slice(0, 16).replace("T", " "),
+          at: new Date().toISOString(),
           revokeUrl: `${base}/sessions/revoke?t=${encodeURIComponent(revokeToken(sessionId, userId))}`,
           securityUrl: `${base}/account/security`,
         }, userId);

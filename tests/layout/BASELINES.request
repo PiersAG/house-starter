@@ -26,3 +26,7 @@ accepted it.
   issue 454, LNF.08): the template's neutral theme now loads Public Sans from
   the app itself instead of the system font. An intended change to every
   picture: same layout, different letter shapes and widths.
+- 2026-12-12 — /account gains its region and time-zone picker (app-business-core
+  issue 522): an intended change to the account picture at every width; the
+  guardrail now runs in the app's default time zone so the picker reads the same
+  every run.

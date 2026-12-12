@@ -15,6 +15,8 @@ import { CommsRefusal, clientReply, clientStart, openClientLink } from "@/lib/co
 import { appMailer } from "@/lib/comms/notify";
 import { reporter } from "@/lib/comms/route-context";
 import { contactBody, notice, pageResponse, threadBody } from "@/lib/comms/client-page";
+import { headerLocale, mergeLocale } from "@/lib/locale/resolve";
+import type { LocaleContext } from "@/lib/locale/format";
 import { recordError } from "@/lib/observability/error-log";
 import { withRequestLog } from "@/lib/observability/with-request-log";
 import { withRouteLimit } from "@/lib/abuse/route-limit";
@@ -24,7 +26,18 @@ const ROUTE = "/api/messages/c/[token]";
 
 type Ctx = { params: Promise<{ token: string }> };
 
-async function render(token: string, appName: string, opts: { status?: number; error?: string | null; saved?: boolean } = {}): Promise<Response> {
+// The client has no account: the times on their page are written in their browser's region and
+// their connection's time zone (issue 522).
+function readerOf(request: Request): LocaleContext {
+  return mergeLocale(headerLocale(request.headers));
+}
+
+async function render(
+  token: string,
+  appName: string,
+  reader: LocaleContext,
+  opts: { status?: number; error?: string | null; saved?: boolean } = {},
+): Promise<Response> {
   const view = await openClientLink({ catalog: catalogDb, openTenant: getDb, appName }, token);
   const action = `/api/messages/c/${token}`;
   if (view.kind === "not_found") {
@@ -38,7 +51,7 @@ async function render(token: string, appName: string, opts: { status?: number; e
     opts.status ?? 200,
     "Your messages",
     appName,
-    threadBody({ ...view, action, error: opts.error ?? null, saved: opts.saved === true }),
+    threadBody({ ...view, action, error: opts.error ?? null, saved: opts.saved === true, reader }),
   );
 }
 
@@ -58,7 +71,7 @@ async function handleGET(request: Request, context: Ctx): Promise<Response> {
   const { token } = await context.params;
   const appName = await getAppName();
   try {
-    return await render(token, appName, { saved: new URL(request.url).searchParams.get("saved") === "1" });
+    return await render(token, appName, readerOf(request), { saved: new URL(request.url).searchParams.get("saved") === "1" });
   } catch (err) {
     return failure(err, "GET", appName);
   }
@@ -93,8 +106,8 @@ async function handlePOST(request: Request, context: Ctx): Promise<Response> {
     return NextResponse.redirect(new URL(`/api/messages/c/${token}?saved=1`, url.origin), 303);
   } catch (err) {
     if (err instanceof CommsRefusal) {
-      if (err.status === 404) return render(token, appName);
-      return render(token, appName, { status: err.status, error: err.message });
+      if (err.status === 404) return render(token, appName, readerOf(request));
+      return render(token, appName, readerOf(request), { status: err.status, error: err.message });
     }
     return failure(err, "POST", appName);
   }

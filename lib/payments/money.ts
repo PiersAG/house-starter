@@ -22,10 +22,7 @@ export function parseAmount(input: string): number | null {
   return minor;
 }
 
-/** 1250, "GBP" → "£12.50". */
-export function formatAmount(minor: number, currency: string): string {
-  return new Intl.NumberFormat("en-GB", { style: "currency", currency: currency.toUpperCase() }).format(minor / 100);
-}
+// Amounts are written with lib/locale/format.ts formatMoney, in the reader's region (issue 522).
 
 export function isCurrency(value: unknown): value is Currency {
   return typeof value === "string" && (CURRENCIES as readonly string[]).includes(value);

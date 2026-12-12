@@ -128,6 +128,7 @@ describe("abuse test: HTML, a URL and a script in every field (Matt Murphy #35)"
         action: "/api/messages/c/TOKEN",
         error: a,
         saved: false,
+        reader: { locale: "en-GB", timeZone: "Europe/London" },
       }).value;
       expect(page).not.toContain("<script");
       expect(page).not.toContain("<img");

@@ -31,7 +31,7 @@ describe("queued emails name their account", () => {
       appName: "App",
       device: "Firefox on Linux",
       country: "FR",
-      whenUtc: "2026-12-12 10:00",
+      at: "2026-12-12T10:00:00Z",
       revokeUrl: "https://app.test/sessions/revoke?t=x",
       securityUrl: "https://app.test/account/security",
     };

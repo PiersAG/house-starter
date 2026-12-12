@@ -7,16 +7,21 @@
 import type { EmailTemplate } from "@/lib/email/send";
 import { html } from "@/lib/email/templates/html";
 import { renderLayout } from "@/lib/email/templates/layout";
+import { formatDate } from "@/lib/locale/format";
 
 export interface DeletionRequestedData {
-  /** The day the data will be erased, e.g. "2 December 2026". */
+  /**
+   * When the data will be erased, as an ISO date (plain JSON through the queue); written as
+   * the reader's own date, "2 December 2026" (issue 522).
+   */
   eraseOn: string;
   appName?: string;
 }
 
 export const deletionRequestedTemplate: EmailTemplate<DeletionRequestedData> = {
   name: "account-deletion-requested",
-  render({ eraseOn, appName = "your account" }) {
+  render({ eraseOn: eraseAt, appName = "your account" }, reader) {
+    const eraseOn = formatDate(eraseAt, reader);
     const subject = "Your account is closed and will be deleted";
     const bodyHtml = html`
       <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3">Your account is closed</h1>

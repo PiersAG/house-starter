@@ -15,6 +15,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SettingControl } from "@/app/dashboard/settings/SettingControl";
 import { SettingRow } from "@/app/dashboard/settings/dto";
 import { csrfTokenFor } from "@/lib/csrf";
+import { requestLocaleContext, storedLocale } from "@/lib/locale/resolve";
+import { BrowserTimeZone, RegionForm } from "./RegionForm";
 
 export const metadata = { title: "Your preferences" };
 
@@ -28,6 +30,11 @@ export default async function AccountPage() {
   );
   const isEmpty = view.length === 0;
   const csrfToken = csrfTokenFor(session) ?? "";
+  // Region and time zone (issue 522): what is stored, else what this browser says, else the default.
+  const stored = await storedLocale(catalogDb, session.user.id);
+  const reader = await requestLocaleContext(catalogDb, session.user.id);
+  const timeZones = Intl.supportedValuesOf("timeZone");
+  if (!timeZones.includes(reader.timeZone)) timeZones.unshift(reader.timeZone);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col p-4 sm:p-6">
@@ -43,11 +50,23 @@ export default async function AccountPage() {
         </p>
       </header>
 
+      <section className="mt-8" aria-labelledby="region-heading">
+        <h2 id="region-heading" className="text-sm font-medium uppercase tracking-wide text-text-secondary">
+          Region and time zone
+        </h2>
+        <RegionForm
+          locale={reader.locale}
+          timeZone={reader.timeZone}
+          timeZones={timeZones}
+        />
+        {stored.timeZone ? null : <BrowserTimeZone />}
+      </section>
+
       {isEmpty ? (
         <div className="mt-8">
           <EmptyState
             level={2}
-            title="No preferences yet"
+            title="No other preferences yet"
             description="Preference options will appear here as features that use them are switched on."
           />
         </div>

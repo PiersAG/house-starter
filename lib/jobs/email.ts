@@ -27,6 +27,8 @@ import type { JsonObject, JsonValue } from "@/lib/jobs/seal";
 import type { AppDatabase } from "@/lib/users";
 import { catalogDb } from "@/lib/catalog";
 import { jobsConfig } from "@/config/jobs";
+import { userLocaleContext } from "@/lib/locale/resolve";
+import { secondsUntilLocalTime } from "@/lib/locale/time-zone";
 
 /**
  * Every template the queue may send, by name. A function, not a constant: lib/session/notify.ts
@@ -75,10 +77,11 @@ export const emailJob = registerJobKind<{ to: string; template: string; data: Js
   kind: "email.send",
   maxRunSeconds: 30,
   concurrency: 5,
-  async run({ to, template, data }) {
+  async run({ to, template, data }, ctx) {
     const t = emailTemplates()[template];
     if (!t) throw new PermanentJobError(`no email template named "${template}"`);
-    await sendEmail(to, t, data);
+    // Written in the account's own region and time zone, read when it is sent (issue 522).
+    await sendEmail(to, t, data, await userLocaleContext(ctx.db, ctx.userId));
   },
 });
 
@@ -94,6 +97,13 @@ export interface QueueEmailOptions {
    * with the queue off a held email is refused, so the caller decides, never a send at night.
    */
   delaySeconds?: number;
+  /**
+   * Send at the next "HH:MM" on the account's own clock (app-business-core issue 522: a reminder
+   * at 09:00 where the person is, across clock changes), read from its stored time zone, or the
+   * app's default (config/locale.ts) while none is stored. Needs `userId` and, like
+   * `delaySeconds`, the queue on; not both.
+   */
+  atLocalTime?: string;
 }
 
 /** Send an email after the answer has gone (queue on), or now (queue off). */
@@ -107,14 +117,22 @@ export async function queueEmail<T extends object>(
     throw new Error(`lib/jobs: the email template "${template.name}" is not listed in lib/jobs/email.ts.`);
   }
   const payload = { to, template: template.name, data: toJson(data) as JsonObject };
-  if ((options.delaySeconds ?? 0) > 0 && !jobsConfig.enabled) {
+  const db = options.db ?? catalogDb;
+  let delaySeconds = options.delaySeconds;
+  if (options.atLocalTime !== undefined) {
+    if (delaySeconds !== undefined) throw new Error("lib/jobs: give an email delaySeconds or atLocalTime, not both.");
+    if (!options.userId) throw new Error("lib/jobs: atLocalTime needs the account (userId) whose clock it is.");
+    const { timeZone } = await userLocaleContext(db, options.userId);
+    delaySeconds = secondsUntilLocalTime(new Date(), options.atLocalTime, timeZone);
+  }
+  if ((delaySeconds ?? 0) > 0 && !jobsConfig.enabled) {
     throw new Error("lib/jobs: an email can be held only with the background queue on (config/jobs.ts).");
   }
-  return submitJob(options.db ?? catalogDb, {
+  return submitJob(db, {
     kind: emailJob.kind,
     payload,
     key: options.key,
     userId: options.userId,
-    delaySeconds: options.delaySeconds,
+    delaySeconds,
   });
 }

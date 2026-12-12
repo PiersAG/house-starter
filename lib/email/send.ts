@@ -16,6 +16,7 @@ import "server-only";
 
 import { getEmailProvider } from "@/lib/email/provider";
 import { checkSendingDomain } from "@/lib/email/sending-domain";
+import { DEFAULT_LOCALE_CONTEXT, type LocaleContext } from "@/lib/locale/format";
 
 export type EmailSendMode = "log" | "live";
 
@@ -34,7 +35,12 @@ export interface RenderedEmail {
  */
 export interface EmailTemplate<TData> {
   name: string;
-  render(data: TData): RenderedEmail;
+  /**
+   * `reader` is the recipient's region and time zone (app-business-core issue 522): every
+   * date, time, number and amount in the message is written with lib/locale/format.ts in it
+   * (the app's default, config/locale.ts, when not given).
+   */
+  render(data: TData, reader?: LocaleContext): RenderedEmail;
 }
 
 export interface SendResult {
@@ -82,7 +88,8 @@ export function clearCapturedEmails(): void {
 }
 
 /**
- * Render `template` with `data` and dispatch it to `to`. In log mode the
+ * Render `template` with `data`, written for `reader` (the recipient's region and time zone;
+ * the app's default when the email is about no account), and dispatch it to `to`. In log mode the
  * message is logged + captured and no provider is touched; in live mode it is
  * sent via the configured provider using EMAIL_FROM as the sender.
  */
@@ -90,8 +97,9 @@ export async function sendEmail<TData>(
   to: string,
   template: EmailTemplate<TData>,
   data: TData,
+  reader: LocaleContext = DEFAULT_LOCALE_CONTEXT,
 ): Promise<SendResult> {
-  const rendered = template.render(data);
+  const rendered = template.render(data, reader);
   const mode = getEmailSendMode();
 
   if (mode === "log") {

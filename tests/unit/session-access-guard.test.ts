@@ -132,7 +132,7 @@ describe("#519 the new sign-in email's sign-out link", () => {
       appName: "K9Coach",
       device: "Chrome <on> Windows",
       country: "FR",
-      whenUtc: "2026-11-02 10:00",
+      at: "2026-11-02T10:00:00Z",
       revokeUrl: "https://app.example/sessions/revoke?t=a.b.c",
       securityUrl: "https://app.example/account/security",
     });

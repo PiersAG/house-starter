@@ -8,7 +8,7 @@
 import type { EmailTemplate } from "@/lib/email/send";
 import { html } from "@/lib/email/templates/html";
 import { renderLayout } from "@/lib/email/templates/layout";
-import { formatDay } from "@/lib/email/templates/billing";
+import { formatDate } from "@/lib/locale/format";
 
 export interface DisputeReminderData {
   appName: string;
@@ -23,8 +23,8 @@ export interface DisputeReminderData {
 
 export const disputeReminderTemplate: EmailTemplate<DisputeReminderData> = {
   name: "dispute-deadline-reminder",
-  render({ appName, disputeId, amount, evidenceDueBy, daysLeft, evidence }) {
-    const due = formatDay(evidenceDueBy);
+  render({ appName, disputeId, amount, evidenceDueBy, daysLeft, evidence }, reader) {
+    const due = formatDate(evidenceDueBy, reader);
     const left = daysLeft === 1 ? "1 day" : `${daysLeft} days`;
     const subject = `Reminder: ${left} left to answer the ${amount} dispute (${appName})`;
     const lead = `The dispute of ${amount} (Stripe ${disputeId}) still needs your answer. Send evidence or accept it by ${due}; after that it is lost automatically.`;

@@ -6,7 +6,10 @@
 //   • a subscription checkout with metered usage on: the plan's price and the usage price
 //     (a metered price on a Stripe meter) in one session, the plan written on its metadata;
 //   • buying a pack of credits: a one-off payment session;
-//   • the request key: the same button key twice opens the same session, not two.
+//   • the request key: the same button key twice opens the same session, not two;
+//   • local currency at checkout (issue 522, step 1): with regional prices on, a visitor from
+//     the US pays the region's own price in US dollars, one from the UK the standard price in
+//     pounds — a region's price is its own Stripe price in that region's currency.
 //
 // Everything it makes is found again by its lookup key or event name on the next run, so
 // nothing piles up in the test account. Checkout sessions expire by themselves. Self-skips
@@ -29,7 +32,7 @@ const holder = vi.hoisted(() => ({
     defaultTier: null,
     creditCosts: {},
     creditPeriod: "month",
-    regions: {},
+    regions: {} as Record<string, readonly string[]>,
     meters: { "report.generated": "house_starter_ci_units" },
     creditPacks: { small: { label: "100 credits", credits: 100 } },
   },
@@ -71,10 +74,14 @@ async function meterId(raw: Stripe): Promise<string> {
   return made.id;
 }
 
-function post(path: string, body: unknown, key: string): Request {
+function post(path: string, body: unknown, key: string, country?: string): Request {
   return new Request(`https://app.example.com/api/billing/${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", "idempotency-key": key },
+    headers: {
+      "content-type": "application/json",
+      "idempotency-key": key,
+      ...(country ? { "x-vercel-ip-country": country } : {}),
+    },
     body: JSON.stringify(body),
   });
 }
@@ -108,7 +115,11 @@ describe.skipIf(!REAL_KEY)("the pricing options' checkouts on real Stripe test m
     holder.priceIds["credits.small"] = await priceByLookup(raw, "hs_check_credits_small", () =>
       raw.prices.create({ product, currency: "gbp", unit_amount: 1000, lookup_key: "hs_check_credits_small" }),
     );
-    say(`prices ready (plan, usage on meter ${EVENT_NAME}, one credit pack)`);
+    // The US region's own price, in US dollars (issue 522).
+    holder.priceIds["default.us"] = await priceByLookup(raw, "hs_check_plan_usd", () =>
+      raw.prices.create({ product, currency: "usd", unit_amount: 2500, recurring: { interval: "month" }, lookup_key: "hs_check_plan_usd" }),
+    );
+    say(`prices ready (plan, usage on meter ${EVENT_NAME}, one credit pack, the plan in US dollars)`);
   });
 
   it("a subscription with the plan's price and the usage price, the plan on its metadata, once per request key", async () => {
@@ -125,6 +136,37 @@ describe.skipIf(!REAL_KEY)("the pricing options' checkouts on real Stripe test m
     expect(session?.metadata).toMatchObject({ price_id: holder.priceIds.default, app_id: "house-starter-check" });
     expect(session?.line_items?.data.map((l) => l.price?.id).sort()).toEqual([holder.priceIds.default, holder.priceIds.metered].sort());
     say("subscription checkout with the usage price made, and the same request key gave the same page");
+  });
+
+  it("local currency: a US visitor pays the US region's price in dollars, a UK visitor pounds (#522)", async () => {
+    const { POST } = await import("@/app/api/billing/checkout/route");
+    const before = { regional: holder.switches.regionalPricing, metered: holder.switches.meteredUsage, regions: holder.config.regions };
+    // One currency per subscription: the usage price (pounds) stays out of this check.
+    holder.switches.regionalPricing = true;
+    holder.switches.meteredUsage = false;
+    holder.config.regions = { us: ["US"] };
+    try {
+      const sessionFor = async (country: string) => {
+        const res = await POST(post("checkout", {}, `check-local-${country}-${Date.now()}`, country));
+        expect(res.status).toBe(200);
+        const { url } = (await res.json()) as { url: string };
+        const sessions = await raw.checkout.sessions.list({ limit: 5, expand: ["data.line_items"] });
+        const found = sessions.data.find((x) => x.url === url);
+        expect(found).toBeDefined();
+        return found!;
+      };
+      const us = await sessionFor("US");
+      expect(us.currency).toBe("usd");
+      expect(us.line_items?.data.map((l) => l.price?.id)).toEqual([holder.priceIds["default.us"]]);
+      const gb = await sessionFor("GB");
+      expect(gb.currency).toBe("gbp");
+      expect(gb.line_items?.data.map((l) => l.price?.id)).toEqual([holder.priceIds.default]);
+      say("a US visitor's checkout is in usd at the US price, a UK visitor's in gbp at the standard price");
+    } finally {
+      holder.switches.regionalPricing = before.regional;
+      holder.switches.meteredUsage = before.metered;
+      holder.config.regions = before.regions;
+    }
   });
 
   it("a pack of credits: a one-off payment session tagged for the webhook, once per request key", async () => {

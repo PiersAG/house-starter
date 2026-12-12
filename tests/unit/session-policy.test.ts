@@ -5,7 +5,8 @@
 
 import { describe, expect, it } from "vitest";
 import { evaluateAccess, type AccessAttributes } from "@/lib/session/policy";
-import { assessSignIn, haversineKm, isImpossibleTravel, isUnusualHour, localHour, scoreSession } from "@/lib/session/risk";
+import { assessSignIn, haversineKm, isImpossibleTravel, isUnusualHour, scoreSession } from "@/lib/session/risk";
+import { localHour } from "@/lib/locale/time-zone";
 import { pastAbsoluteLife, renewAfterSeconds, sessionMaxAge } from "@/lib/session/lifetime";
 import { DEFAULT_RETURN_PATH, loginPathFor, safeReturnPath } from "@/lib/session/return-path";
 import { SESSION_POLICY } from "@/config/sessions";

@@ -73,7 +73,9 @@ CREATE TABLE IF NOT EXISTS users (
   sessions_valid_from INTEGER,
   deactivated_at INTEGER,
   deletion_due_at INTEGER,
-  signup_pending_since INTEGER
+  signup_pending_since INTEGER,
+  locale TEXT,
+  time_zone TEXT
 );
 
 ${SESSION_CATALOG_SQL}
