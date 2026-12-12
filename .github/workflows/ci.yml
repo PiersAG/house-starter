@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   toolchain-guard:
-    uses: PiersAG/house-starter/.github/workflows/toolchain-guard.yml@toolchain-guard-v1
+    uses: PiersAG/house-starter/.github/workflows/toolchain-guard.yml@db3957db72078d2b6fcedcc00c879c695a123a31 # toolchain-guard-v1
   ci:
     # Pinned, never ubuntu-latest: the layout baselines are pixel-matched to
     # this image's fonts, and a silent image move (ubuntu-latest → 26.04, Oct
@@ -38,7 +38,7 @@ jobs:
       # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
       # watch-only): records every outbound connection this job makes, blocks none.
       - name: Harden the runner (watch outbound traffic)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -494,7 +494,7 @@ jobs:
       # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
       # watch-only): records every outbound connection this job makes, blocks none.
       - name: Harden the runner (watch outbound traffic)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -548,7 +548,7 @@ jobs:
       # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
       # watch-only): records every outbound connection this job makes, blocks none.
       - name: Harden the runner (watch outbound traffic)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -614,7 +614,7 @@ jobs:
       # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
       # watch-only): records every outbound connection this job makes, blocks none.
       - name: Harden the runner (watch outbound traffic)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -660,7 +660,7 @@ jobs:
       # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
       # watch-only): records every outbound connection this job makes, blocks none.
       - name: Harden the runner (watch outbound traffic)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -702,7 +702,7 @@ jobs:
       # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
       # watch-only): records every outbound connection this job makes, blocks none.
       - name: Harden the runner (watch outbound traffic)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -773,7 +773,7 @@ jobs:
       # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
       # watch-only): records every outbound connection this job makes, blocks none.
       - name: Harden the runner (watch outbound traffic)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -839,7 +839,7 @@ jobs:
       # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
       # watch-only): records every outbound connection this job makes, blocks none.
       - name: Harden the runner (watch outbound traffic)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -918,7 +918,7 @@ jobs:
       # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
       # watch-only): records every outbound connection this job makes, blocks none.
       - name: Harden the runner (watch outbound traffic)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -977,7 +977,7 @@ jobs:
       # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
       # watch-only): records every outbound connection this job makes, blocks none.
       - name: Harden the runner (watch outbound traffic)
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - name: Every job above succeeded
