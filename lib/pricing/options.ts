@@ -7,6 +7,7 @@
 import { billingConfig } from "@/config/billing";
 import { BILLABLE_ACTIONS } from "@/config/billable-actions";
 import { enabledCapabilities } from "@/config/capabilities";
+import { jobsConfig } from "@/config/jobs";
 import {
   pricingConfig,
   pricingSwitches,
@@ -117,6 +118,91 @@ export function checkoutPricingParams(
   return ctx.switches.promotionCodes ? { allow_promotion_codes: true } : {};
 }
 
+/** The usage price's key for an interval (metered usage on): "metered" or "metered.year". */
+export function meteredPriceKey(interval: BillingInterval): string {
+  return interval === "year" ? "metered.year" : "metered";
+}
+
+/**
+ * Every usage price id in config/billing.ts, so the webhook never takes the usage price for
+ * the plan's price (a subscription with metered usage has two items).
+ */
+export function meteredPriceIds(ctx: PricingContext = appPricing()): Set<string> {
+  const ids = new Set<string>();
+  for (const [key, id] of Object.entries(ctx.priceIds)) {
+    if (key === "metered" || key.startsWith("metered.")) ids.add(id);
+  }
+  return ids;
+}
+
+/**
+ * The plan's price on a Stripe subscription: its first item that is not a usage (metered)
+ * price. The webhook stores it, and the account's tier is read from it.
+ */
+export function planPriceId(
+  items: ReadonlyArray<{ price?: { id?: string } | null }> | undefined,
+  usagePrices: ReadonlySet<string> = meteredPriceIds(),
+): string | null {
+  for (const item of items ?? []) {
+    const id = item.price?.id;
+    if (id && !usagePrices.has(id)) return id;
+  }
+  return null;
+}
+
+export type LineItems =
+  | { ok: true; items: Array<{ price: string; quantity?: number }> }
+  | { ok: false; status: 404; error: string };
+
+/**
+ * The subscription checkout's line items: the plan's price, and with metered usage on the
+ * usage price for the same interval (no quantity: Stripe counts it from the meter's
+ * events). A usage price that is missing refuses the checkout, never a subscription that
+ * would not charge for usage.
+ */
+export function checkoutLineItems(
+  priceId: string,
+  interval: BillingInterval,
+  ctx: PricingContext = appPricing(),
+): LineItems {
+  const items: Array<{ price: string; quantity?: number }> = [{ price: priceId, quantity: 1 }];
+  if (!ctx.switches.meteredUsage) return { ok: true, items };
+  const usage = ctx.priceIds[meteredPriceKey(interval)];
+  if (!usage) return { ok: false, status: 404, error: NOT_OFFERED };
+  items.push({ price: usage });
+  return { ok: true, items };
+}
+
+/** Whether credit top-ups are on: they need credits on too (a top-up adds credits). */
+export function creditTopUpsOn(ctx: PricingContext = appPricing()): boolean {
+  return ctx.switches.creditTopUps && ctx.switches.credits;
+}
+
+export type PackChoice =
+  | { ok: true; pack: string; priceId: string; credits: number }
+  | { ok: false; status: 400 | 404; error: string };
+
+/**
+ * The credit pack a top-up buys, and its one-off price. With top-ups off, or a pack that
+ * does not exist or has no price, the answer is 404: an option switched off is not there.
+ */
+export function chooseCreditPack(pack: unknown, ctx: PricingContext = appPricing()): PackChoice {
+  if (!creditTopUpsOn(ctx)) return { ok: false, status: 404, error: NOT_OFFERED };
+  if (typeof pack !== "string" || !pack) return { ok: false, status: 400, error: "Choose a pack of credits." };
+  if (!Object.hasOwn(ctx.config.creditPacks, pack)) return { ok: false, status: 404, error: NOT_OFFERED };
+  const priceId = ctx.priceIds[`credits.${pack}`];
+  if (!priceId) return { ok: false, status: 404, error: NOT_OFFERED };
+  return { ok: true, pack, priceId, credits: ctx.config.creditPacks[pack]!.credits };
+}
+
+/** The packs on offer, for the app's "Buy credits" buttons; empty while top-ups are off. */
+export function creditPackOffers(ctx: PricingContext = appPricing()): Array<{ pack: string; label: string; credits: number }> {
+  if (!creditTopUpsOn(ctx)) return [];
+  return Object.entries(ctx.config.creditPacks)
+    .filter(([pack]) => Boolean(ctx.priceIds[`credits.${pack}`]))
+    .map(([pack, p]) => ({ pack, label: p.label, credits: p.credits }));
+}
+
 /** The tiers, lowest rank first. */
 export function tiersByRank(ctx: PricingContext = appPricing()): string[] {
   return Object.keys(ctx.config.tiers).sort((a, b) => ctx.config.tiers[a]!.rank - ctx.config.tiers[b]!.rank);
@@ -172,6 +258,7 @@ export function pricingProblems(
   ctx: PricingContext = appPricing(),
   actions: readonly string[] = BILLABLE_ACTIONS,
   capabilities: readonly string[] = Object.keys(enabledCapabilities),
+  jobsOn: boolean = jobsConfig.enabled,
 ): string[] {
   const problems: string[] = [];
   const { config } = ctx;
@@ -215,6 +302,22 @@ export function pricingProblems(
       seen.set(country, region);
     }
   }
+  const METER = /^[A-Za-z0-9_-]{1,100}$/;
+  for (const [action, eventName] of Object.entries(config.meters)) {
+    if (!actions.includes(action)) problems.push(`meters: "${action}" is not a billable action`);
+    if (!METER.test(eventName)) problems.push(`meters: "${eventName}" is not a Stripe meter event name (letters, digits, - or _, at most 100)`);
+  }
+  for (const [pack, p] of Object.entries(config.creditPacks)) {
+    if (!KEY.test(pack)) problems.push(`credit pack "${pack}": a pack key is lower-case letters, digits, - or _`);
+    if (!Number.isInteger(p.credits) || p.credits < 1) problems.push(`credit pack "${pack}": credits must be a whole number from 1`);
+    if (!p.label.trim()) problems.push(`credit pack "${pack}": it needs a label`);
+  }
+  if (ctx.switches.meteredUsage && !jobsOn) {
+    problems.push("meteredUsage is on but the background queue is off (config/jobs.ts): usage is reported to Stripe through the queue");
+  }
+  if (ctx.switches.creditTopUps && !ctx.switches.credits) {
+    problems.push("creditTopUps is on but credits is off: a top-up adds credits, so credits must be on");
+  }
   return problems;
 }
 
@@ -231,6 +334,13 @@ export function missingPrices(ctx: PricingContext = appPricing()): string[] {
   for (const base of bases) {
     wanted.push(priceKey(base, "month", null));
     if (switches.yearly) wanted.push(priceKey(base, "year", null));
+  }
+  if (switches.meteredUsage) {
+    wanted.push(meteredPriceKey("month"));
+    if (switches.yearly) wanted.push(meteredPriceKey("year"));
+  }
+  if (creditTopUpsOn(ctx)) {
+    for (const pack of Object.keys(config.creditPacks)) wanted.push(`credits.${pack}`);
   }
   return wanted.filter((key) => !priceIds[key]);
 }

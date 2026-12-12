@@ -111,9 +111,10 @@ export const newSignInTemplate: EmailTemplate<NewSignInData> = {
  * the background queue (app-business-core issue 786): sent after the sign-in has answered,
  * and tried again if the provider fails; the sign-out link is sealed in the job's payload.
  */
-export async function sendNewSignInEmail(to: string, data: NewSignInData): Promise<boolean> {
+export async function sendNewSignInEmail(to: string, data: NewSignInData, userId?: string | null): Promise<boolean> {
   try {
-    await queueEmail(to, newSignInTemplate, data);
+    // The account it is about, so erasing the account removes the waiting email (issue 1416).
+    await queueEmail(to, newSignInTemplate, data, { userId: userId ?? null });
     return true;
   } catch (error) {
     console.error("sign-in alert: the new sign-in email could not be sent", error);

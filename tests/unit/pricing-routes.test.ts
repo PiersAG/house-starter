@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PricingConfig, PricingSwitches } from "@/config/pricing";
 
 const holder = vi.hoisted(() => ({
-  switches: { tiers: false, yearly: false, promotionCodes: false, credits: false, regionalPricing: false } as PricingSwitches,
+  switches: { tiers: false, yearly: false, promotionCodes: false, credits: false, regionalPricing: false, meteredUsage: false, creditTopUps: false } as PricingSwitches,
   config: {
     tiers: {
       solo: { label: "Solo", rank: 1, capabilities: [], limits: {}, includedCredits: 0 },
@@ -19,6 +19,8 @@ const holder = vi.hoisted(() => ({
     creditCosts: {},
     creditPeriod: "month",
     regions: { lower: ["IN"] },
+    meters: {},
+    creditPacks: {},
   } as PricingConfig,
   checkout: vi.fn<(params: Record<string, unknown>) => Promise<{ url: string }>>(async () => ({ url: "https://checkout.stripe.test/c/1" })),
   portal: vi.fn<(params: Record<string, unknown>) => Promise<{ url: string }>>(async () => ({ url: "https://billing.stripe.test/p/1" })),
@@ -80,7 +82,7 @@ function sent(fn: typeof holder.checkout): Record<string, unknown> {
 }
 
 beforeEach(() => {
-  Object.assign(holder.switches, { tiers: false, yearly: false, promotionCodes: false, credits: false, regionalPricing: false });
+  Object.assign(holder.switches, { tiers: false, yearly: false, promotionCodes: false, credits: false, regionalPricing: false, meteredUsage: false, creditTopUps: false });
   holder.sub = { stripeCustomerId: "cus_owner", stripeSubscriptionId: "sub_owner" };
   holder.checkout.mockClear();
   holder.portal.mockClear();

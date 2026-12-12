@@ -33,7 +33,7 @@ describe("config/pricing.ts", () => {
     for (const key of Object.keys(pricingSwitches)) {
       expect(src).toMatch(new RegExp(`\\n\\s*${key}\\s*:\\s*(true|false)\\s*,`));
     }
-    expect(Object.keys(pricingSwitches).sort()).toEqual(["credits", "promotionCodes", "regionalPricing", "tiers", "yearly"]);
+    expect(Object.keys(pricingSwitches).sort()).toEqual(["creditTopUps", "credits", "meteredUsage", "promotionCodes", "regionalPricing", "tiers", "yearly"]);
   });
 
   it("the checkout never takes a price id from the browser", () => {

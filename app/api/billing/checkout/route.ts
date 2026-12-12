@@ -19,7 +19,16 @@
 // yearly price while that option is off answers 404; with regional prices on, the
 // visitor's country (Vercel's x-vercel-ip-country header) picks its region's price;
 // with promotion codes on, Stripe's payment page shows its code box. The choice is
-// lib/pricing/options.ts choosePrice, never a price id sent by the browser.
+// lib/pricing/options.ts choosePrice, never a price id sent by the browser. With metered
+// usage on, the subscription also gets the usage price (lib/pricing/options.ts
+// checkoutLineItems).
+//
+// The chosen price is written onto the session's metadata (`price_id`), and the account onto
+// the subscription's (`user_id`), so the webhook knows the plan the moment the checkout
+// completes (app-business-core issue 1416): a customer who buys a higher tier has it at once.
+//
+// Request key (app-business-core issue 786, lib/pricing/request-key.ts): a double click or a
+// retried request opens the same payment page, never a second one.
 
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -32,7 +41,8 @@ import { serviceFailure } from "@/lib/observability/service-failure";
 import { catalogDb } from "@/lib/catalog";
 import { accessMessage, checkSensitiveAccess } from "@/lib/session/guard";
 import { withRequestLog } from "@/lib/observability/with-request-log";
-import { checkoutPricingParams, choosePrice, readPlanBody, type PlanChoice } from "@/lib/pricing/options";
+import { checkoutLineItems, checkoutPricingParams, choosePrice, readPlanBody, type PlanChoice } from "@/lib/pricing/options";
+import { checkoutRequestKey } from "@/lib/pricing/request-key";
 
 import { withRouteLimit } from "@/lib/abuse/route-limit";
 import { sessionAccount } from "@/lib/abuse/session-account";
@@ -77,6 +87,10 @@ async function handlePOST(request: Request): Promise<Response> {
   const chosen = choosePrice(choice, request.headers.get("x-vercel-ip-country"));
   if (!chosen.ok) return NextResponse.json({ error: chosen.error }, { status: chosen.status });
   const priceId = chosen.priceId;
+  const lines = checkoutLineItems(priceId, chosen.interval);
+  if (!lines.ok) return NextResponse.json({ error: lines.error }, { status: lines.status });
+  const requestKey = checkoutRequestKey(request, userId, `subscription:${chosen.key}`);
+  if (!requestKey.ok) return NextResponse.json({ error: requestKey.error }, { status: requestKey.status });
   const origin = new URL(request.url).origin;
 
   // stripe-per-app-accounts: tag the session and the subscription with this
@@ -87,30 +101,33 @@ async function handlePOST(request: Request): Promise<Response> {
 
   let checkout;
   try {
-    checkout = await getStripe().checkout.sessions.create({
-      mode: "subscription",
-      // only the methods with a tested path (issue 780; config/billing.ts paymentMethods)
-      payment_method_types: billingConfig.paymentMethods,
-      // VAT / sales tax, off until the VAT threshold (issue 523; lib/billing/tax.ts)
-      ...checkoutTaxParams(billingConfig.automaticTax),
-      // promotion codes, off unless the app switches them on (issue 379; config/pricing.ts)
-      ...checkoutPricingParams(),
-      line_items: [{ price: priceId, quantity: 1 }],
-      client_reference_id: userId,
-      customer_email: session.user?.email ?? undefined,
-      metadata: appMetadata,
-      success_url: `${origin}/dashboard?checkout=success`,
-      cancel_url: `${origin}/dashboard?checkout=cancelled`,
-      custom_text: {
-        submit: { message: `Before you pay, read our refund policy: ${origin}/refund-policy` },
+    checkout = await getStripe().checkout.sessions.create(
+      {
+        mode: "subscription",
+        // only the methods with a tested path (issue 780; config/billing.ts paymentMethods)
+        payment_method_types: billingConfig.paymentMethods,
+        // VAT / sales tax, off until the VAT threshold (issue 523; lib/billing/tax.ts)
+        ...checkoutTaxParams(billingConfig.automaticTax),
+        // promotion codes, off unless the app switches them on (issue 379; config/pricing.ts)
+        ...checkoutPricingParams(),
+        line_items: lines.items,
+        client_reference_id: userId,
+        customer_email: session.user?.email ?? undefined,
+        metadata: { ...appMetadata, price_id: priceId },
+        success_url: `${origin}/dashboard?checkout=success`,
+        cancel_url: `${origin}/dashboard?checkout=cancelled`,
+        custom_text: {
+          submit: { message: `Before you pay, read our refund policy: ${origin}/refund-policy` },
+        },
+        subscription_data: {
+          metadata: { ...appMetadata, user_id: userId },
+          ...(billingConfig.trialDays > 0
+            ? { trial_period_days: billingConfig.trialDays }
+            : {}),
+        },
       },
-      subscription_data: {
-        metadata: appMetadata,
-        ...(billingConfig.trialDays > 0
-          ? { trial_period_days: billingConfig.trialDays }
-          : {}),
-      },
-    });
+      { idempotencyKey: requestKey.key },
+    );
   } catch (err) {
     return serviceFailure(err, {
       route: "/api/billing/checkout",

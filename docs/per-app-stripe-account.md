@@ -33,8 +33,10 @@ the account holder is the same legal entity.
    the price. Put the new **price id** into `config/billing.ts` `priceIds.default`.
 3. **Webhook endpoint:** add an endpoint at `https://<app-url>/api/billing/webhook`
    for these events, and copy its **signing secret**:
-   - `checkout.session.completed`
-   - `customer.subscription.updated`, `customer.subscription.deleted`
+   - `checkout.session.completed`, `checkout.session.async_payment_succeeded`
+     (the second only matters for credit top-ups paid by a delayed method)
+   - `customer.subscription.created`, `customer.subscription.updated`,
+     `customer.subscription.deleted`
    - `invoice.paid`, `invoice.payment_failed`
    - `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`,
      `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`

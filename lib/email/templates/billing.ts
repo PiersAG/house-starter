@@ -50,8 +50,13 @@ export function formatMoney(amount: number, currency: string): string {
   }
 }
 
-/** A date as "1 November 2026" (UTC, so the email reads the same everywhere). */
-export function formatDay(date: Date): string {
+/**
+ * A date as "1 November 2026" (UTC, so the email reads the same everywhere). It may come as
+ * text (an ISO date): emails sent through the background queue keep their data as plain
+ * JSON (lib/jobs/email.ts), where a Date becomes text.
+ */
+export function formatDay(when: Date | string): string {
+  const date = typeof when === "string" ? new Date(when) : when;
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "long",
@@ -70,27 +75,30 @@ export interface PaymentReceiptData {
   appName: string;
   amount: number;
   currency: string;
-  paidAt: Date;
+  paidAt: Date | string;
   /** Stripe's hosted invoice page (the formal invoice and receipt), when known. */
   invoiceUrl: string | null;
+  /** Set for a credit top-up (issue 379): the credits the payment added. */
+  credits?: number;
 }
 
 export const paymentReceiptTemplate: EmailTemplate<PaymentReceiptData> = {
   name: "payment-receipt",
-  render({ appName, amount, currency, paidAt, invoiceUrl }) {
+  render({ appName, amount, currency, paidAt, invoiceUrl, credits }) {
     const money = formatMoney(amount, currency);
     const day = formatDay(paidAt);
+    const what = credits ? `${credits} credits have been added to your account.` : "Your subscription is active.";
     const subject = `Receipt: ${money} paid to ${appName}`;
     const bodyHtml = html`
       <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3">Thank you — payment received</h1>
       <p style="margin:0 0 16px;font-size:15px;line-height:1.6">We received your payment of <strong>${money}</strong> for
-        ${appName} on ${day}. Your subscription is active.</p>
+        ${appName} on ${day}. ${what}</p>
       ${invoiceUrl ? button(invoiceUrl, "View your invoice") : null}
       <p style="margin:0;font-size:13px;line-height:1.6;color:#52525b">Keep this email for your records.</p>`;
     const text = [
       "Thank you — payment received",
       "",
-      `We received your payment of ${money} for ${appName} on ${day}. Your subscription is active.`,
+      `We received your payment of ${money} for ${appName} on ${day}. ${what}`,
       ...(invoiceUrl ? ["", `Your invoice: ${invoiceUrl}`] : []),
       "",
       "Keep this email for your records.",
@@ -119,7 +127,7 @@ export interface PaymentFailedData {
   /** Stripe's hosted page where this invoice can be paid now with any card. */
   payNowUrl: string | null;
   /** When Stripe will try the card again, if it will. */
-  nextAttemptAt: Date | null;
+  nextAttemptAt: Date | string | null;
 }
 
 const FAILED_SUBJECT: Record<1 | 2 | 3, string> = {
@@ -187,7 +195,7 @@ export interface DisputeOpenedData {
   /** Stripe's reason code, e.g. "fraudulent", "product_not_received". */
   reason: string;
   /** Last day to send evidence; after it the dispute is lost by default. */
-  evidenceDueBy: Date | null;
+  evidenceDueBy: Date | string | null;
   disputeId: string;
   /** Disputes opened in the last 90 days, this one included. */
   disputes90d: number;

@@ -19,7 +19,7 @@ import {
 import { checkoutPlans } from "@/lib/pricing/plans";
 import { describePlan, withChangePlan } from "@/lib/plan-status";
 
-const OFF: PricingSwitches = { tiers: false, yearly: false, promotionCodes: false, credits: false, regionalPricing: false };
+const OFF: PricingSwitches = { tiers: false, yearly: false, promotionCodes: false, credits: false, regionalPricing: false, meteredUsage: false, creditTopUps: false };
 
 const CONFIG: PricingConfig = {
   tiers: {
@@ -30,6 +30,8 @@ const CONFIG: PricingConfig = {
   creditCosts: { "report.generated": 2 },
   creditPeriod: "month",
   regions: { lower: ["IN", "BR"] },
+  meters: {},
+  creditPacks: {},
 };
 
 const PRICES = {
@@ -163,6 +165,8 @@ describe("pricingProblems", () => {
       creditCosts: { "report.generated": 0 },
       creditPeriod: "month",
       regions: { lower: ["IN", "india"], other: ["IN"] },
+      meters: {},
+      creditPacks: {},
     };
     const problems = pricingProblems(ctx({}, bad), ["report.generated"]);
     for (const part of ['tier "default"', '"teleport" is not a capability', '"x.y" is not a billable action', "whole number from 0", "per day or per month", "includedCredits", "another tier has rank 1", 'defaultTier "gold"', "whole number of credits", '"india"', "country IN is in two regions"]) {

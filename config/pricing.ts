@@ -16,6 +16,8 @@
 //   "<tier>"                 — a tier's monthly price                  (tiers on)
 //   "<tier>.year"            — a tier's yearly price                   (tiers and yearly on)
 //   "<base>.<region>"        — any of the above for a region           (regional prices on)
+//   "metered", "metered.year" — the usage price added to every subscription (metered usage on)
+//   "credits.<pack>"         — a one-off price for a pack of credits    (credit top-ups on)
 //
 // A regional price that is missing falls back to the same price without the region; any
 // other missing price is refused at checkout ("that plan is not offered"), never
@@ -42,6 +44,13 @@ export interface PricingSwitches {
   credits: boolean;
   /** Regional (purchasing-power) prices, chosen from the visitor's country. */
   regionalPricing: boolean;
+  /**
+   * Metered usage: billable actions reported to Stripe's metered billing (Stripe meters),
+   * so the subscription's usage price charges for what was used (Matt Murphy #258 (2)).
+   */
+  meteredUsage: boolean;
+  /** Credit top-ups: a one-off purchase of a pack of credits, kept until spent. Needs `credits`. */
+  creditTopUps: boolean;
 }
 
 /** All off: the template sells the one price in config/billing.ts, exactly as before. */
@@ -51,9 +60,19 @@ export const pricingSwitches: PricingSwitches = {
   promotionCodes: false,
   credits: false,
   regionalPricing: false,
+  meteredUsage: false,
+  creditTopUps: false,
 };
 
 export type UsagePeriod = "day" | "month";
+
+/** A pack of credits a customer can buy once (credit top-ups on). */
+export interface CreditPack {
+  /** The words on its button ("100 credits"). */
+  label: string;
+  /** How many credits it adds. They are kept until spent, not renewed or lost each period. */
+  credits: number;
+}
 
 /** At most `max` units of one billable action per period (Matt Murphy #186 (3)). */
 export interface UsageLimit {
@@ -98,6 +117,17 @@ export interface PricingConfig {
    * A country in no region pays the standard price.
    */
   regions: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Metered usage: for each billable action reported to Stripe, the `event_name` of the
+   * Stripe meter that counts it (made in the app's Stripe dashboard, Billing → Meters). An
+   * action not listed is not reported.
+   */
+  meters: Readonly<Record<string, string>>;
+  /**
+   * Credit top-ups, by key. Each pack's price is `priceIds["credits.<key>"]` in
+   * config/billing.ts: a one-off price (not a subscription) on the app's Stripe product.
+   */
+  creditPacks: Readonly<Record<string, CreditPack>>;
 }
 
 export const pricingConfig: PricingConfig = {
@@ -106,4 +136,6 @@ export const pricingConfig: PricingConfig = {
   creditCosts: {},
   creditPeriod: "month",
   regions: {},
+  meters: {},
+  creditPacks: {},
 };

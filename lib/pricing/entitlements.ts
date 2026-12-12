@@ -24,6 +24,7 @@ import type { AppDatabase } from "@/lib/users";
 import { getSubscriptionByUserId } from "@/lib/billing/subscriptions";
 import { hasLiveGrant } from "@/lib/billing/grants";
 import { countBillableUnits } from "@/lib/usage/billable-events";
+import { boughtCredits } from "@/lib/pricing/credits";
 import type { CapabilityFlag } from "@/config/capabilities";
 import type { UsagePeriod } from "@/config/pricing";
 import { appPricing, tierForPriceId, topTier, type PricingContext } from "@/lib/pricing/options";
@@ -44,7 +45,15 @@ export function periodEnd(per: UsagePeriod, at: Date): Date {
 }
 
 /**
- * The tier an account is on: its subscription's price's tier; the top tier for an
+ * The subscription statuses whose price still decides the tier. A cancelled, unpaid or
+ * expired subscription keeps no tier's capabilities: its account counts as having no
+ * subscription (the default or lowest tier), and the paid gate (lib/billing/gate.ts)
+ * decides whether it may use the app at all.
+ */
+export const TIER_STATUSES: ReadonlySet<string> = new Set(["active", "trialing", "past_due"]);
+
+/**
+ * The tier an account is on: its live subscription's price's tier; the top tier for an
  * account with a live grant (owner, tester, comp — they use the app free, in full).
  * Null while tiers are off.
  */
@@ -57,7 +66,8 @@ export async function accountTier(
   if (!ctx.switches.tiers) return null;
   if (await hasLiveGrant(db, userId, now)) return topTier(ctx);
   const sub = await getSubscriptionByUserId(db, userId);
-  return tierForPriceId(sub?.priceId ?? null, ctx);
+  const live = sub && TIER_STATUSES.has(sub.status) ? sub.priceId : null;
+  return tierForPriceId(live ?? null, ctx);
 }
 
 /** Whether a tier includes a capability. Always true while tiers are off. */
@@ -116,19 +126,27 @@ export async function checkUsage(
 export interface CreditBalance {
   /** Credits included this period (null while credits are off: nothing is counted). */
   included: number | null;
+  /** What this period's actions cost, from the included credits first, then bought ones. */
   spent: number;
+  /** Included credits left this period plus bought credits left (null while credits are off). */
   left: number | null;
+  /** Bought credits left (credit top-ups); kept until spent, not renewed. */
+  bought: number;
   resetsAt: Date | null;
 }
 
-/** The account's credits this period: the tier's allowance less what the period's events cost. */
+/**
+ * The account's credits: the tier's allowance this period less what the period's events
+ * cost, plus the credits it bought and has not spent. An action that costs more than the
+ * allowance left has already drawn the rest from the bought credits (lib/pricing/usage.ts).
+ */
 export async function creditBalance(
   db: AppDatabase,
   userId: string,
   ctx: PricingContext = appPricing(),
   now: Date = new Date(),
 ): Promise<CreditBalance> {
-  if (!ctx.switches.credits) return { included: null, spent: 0, left: null, resetsAt: null };
+  if (!ctx.switches.credits) return { included: null, spent: 0, left: null, bought: 0, resetsAt: null };
   const tier = await accountTier(db, userId, ctx, now);
   // With tiers off, the one plan's allowance is the default tier's (or the only tier's).
   const key = tier ?? ctx.config.defaultTier ?? Object.keys(ctx.config.tiers)[0] ?? null;
@@ -140,7 +158,8 @@ export async function creditBalance(
   for (const [action, cost] of Object.entries(ctx.config.creditCosts)) {
     spent += cost * (await countBillableUnits(db, userId, action, since, until));
   }
-  return { included, spent, left: Math.max(0, included - spent), resetsAt: until };
+  const bought = await boughtCredits(db, userId);
+  return { included, spent, left: Math.max(0, included - spent) + bought, bought, resetsAt: until };
 }
 
 /** 429 with a plain message when the tier limit or the credits would be passed; null when it fits. */
@@ -169,7 +188,9 @@ export async function usageRefusal(
     if (credits.left !== null && cost > credits.left) {
       return NextResponse.json(
         {
-          error: "You have no credits left for this. They renew at the start of the next period.",
+          error: ctx.switches.creditTopUps
+            ? "You have no credits left for this. Buy more, or wait until they renew at the start of the next period."
+            : "You have no credits left for this. They renew at the start of the next period.",
           resetsAt: credits.resetsAt?.toISOString(),
           upgrade: true,
         },

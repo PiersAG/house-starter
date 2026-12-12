@@ -94,7 +94,7 @@ export async function deleteMyAccountAction(_prev: DeleteState, formData: FormDa
   }
   try {
     const { deletionDueAt, email } = await requestAccountDeletion(catalogDb, userId);
-    await sendDeletionRequested(email, deletionDueAt);
+    await sendDeletionRequested(email, deletionDueAt, userId);
   } catch (error) {
     if (error instanceof DeletionError) return { error: error.message };
     return { error: "Could not delete your account. Please try again." };
