@@ -1,12 +1,13 @@
 // The one Stripe call metered usage makes: one meter event per reported action
-// (app-business-core issue 379). Every Stripe call must have its row in the restricted
-// key's permission list (lib/billing/permissions.ts, which the factory's safety gate locks),
-// so on this branch the call is a placeholder that refuses; the protected change of
-// app-business-core issue 1416 installs the real call together with its permission row.
-// The job that calls it (lib/pricing/metering.ts) takes it as a parameter, so its tests
-// use a fake either way.
+// (app-business-core issue 379). Its permission is listed in lib/billing/permissions.ts
+// ("Meter Events", Write), installed with this call by the protected change of
+// app-business-core issue 1416. The job that calls it (lib/pricing/metering.ts) takes it as
+// a parameter, so its unit tests use a fake; its real run against Stripe's test mode is
+// tests/integration/pricing-meter.test.ts.
 
 import "server-only";
+
+import { getStripe } from "@/lib/billing/stripe";
 
 export interface MeterEventInput {
   /** The Stripe meter's event name (config/pricing.ts meters). */
@@ -22,8 +23,12 @@ export interface MeterEventInput {
 }
 
 export async function sendMeterEvent(event: MeterEventInput): Promise<void> {
-  void event;
-  throw new Error(
-    "lib/pricing/stripe-meter.ts: reporting usage to Stripe is installed with its permission by the protected change of app-business-core issue 1416.",
-  );
+  // The meter reads the customer from `stripe_customer_id` and the units from `value`,
+  // Stripe's default keys: make each meter with them (docs/pricing-options.md).
+  await getStripe().billing.meterEvents.create({
+    event_name: event.eventName,
+    payload: { stripe_customer_id: event.customerId, value: String(event.value) },
+    identifier: event.identifier,
+    timestamp: event.timestamp,
+  });
 }

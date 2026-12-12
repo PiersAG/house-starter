@@ -33,6 +33,28 @@
 // app's owner with the evidence deadline and the 90-day dispute rate; later
 // dispute events record its status and outcome. Access is not changed by a
 // dispute (docs/billing-disputes.md).
+//
+// Emails through the background queue (#786, Matt Murphy #176: "return the
+// confirmation the moment the payment succeeds everything else goes into thank you";
+// "if a receipt e-mail fails the checkout still succeeded"): the receipt, the
+// failed-payment and the dispute emails are queued (lib/jobs/email.ts queueEmail),
+// each with its own request key, so the webhook answers Stripe at once and a
+// provider failure is retried by the queue rather than by Stripe. With the queue
+// switched off they are sent at once, as before; a send that fails then releases its
+// claim and the event, and Stripe's retry sends it. Each queued email names the
+// account it is about, so erasing the account removes it (#1416).
+//
+// The plan at once (#379, #1416): the subscription checkout writes the chosen price
+// on its session (`price_id`) and the account on its subscription (`user_id`), so
+// checkout.session.completed stores the price, and customer.subscription.created
+// is handled like an update: a customer who has just bought a higher tier has it at
+// once, not when Stripe next sends an update. With metered usage on, a subscription
+// has a second item, the usage price; the plan's price is the item that is not one.
+//
+// Credit top-ups (#379): a one-off checkout made by app/api/billing/credits adds
+// its pack's credits once Stripe says it is paid (checkout.session.completed with
+// payment_status "paid", or checkout.session.async_payment_succeeded), once per
+// session, with a receipt (lib/billing/top-up.ts). It never touches the subscription.
 
 import type Stripe from "stripe";
 import { and, eq, lt } from "drizzle-orm";
@@ -58,19 +80,29 @@ import {
   type DisputeFacts,
   type InvoiceFacts,
 } from "@/lib/billing/ledger";
-import { sendEmail } from "@/lib/email/send";
+import { queueEmail } from "@/lib/jobs/email";
 import {
   DUNNING_EMAILS,
   disputeOpenedTemplate,
   paymentFailedTemplate,
   paymentReceiptTemplate,
 } from "@/lib/email/templates/billing";
+import { planPriceId } from "@/lib/pricing/options";
+import { topUpFrom } from "@/lib/pricing/top-up";
+import { creditTopUpPaid } from "@/lib/billing/top-up";
 
 // Minimal shapes for the fields we read. Deliberately NOT Stripe's full types:
 // optional fields like current_period_end move between API versions, and a
 // narrow local shape keeps this handler compiling across SDK minor bumps.
 interface CheckoutSessionish {
+  id?: string | null;
+  mode?: string | null;
+  payment_status?: string | null;
+  amount_total?: number | null;
+  currency?: string | null;
   client_reference_id?: string | null;
+  customer_email?: string | null;
+  customer_details?: { email?: string | null } | null;
   metadata?: Record<string, string> | null;
   customer?: string | { id: string } | null;
   subscription?: string | { id: string } | null;
@@ -81,6 +113,7 @@ interface Subscriptionish {
   customer: string | { id: string };
   current_period_end?: number | null;
   trial_end?: number | null;
+  metadata?: Record<string, string> | null;
   items?: { data?: Array<{ price?: { id?: string } | null; current_period_end?: number | null }> };
 }
 interface Invoiceish {
@@ -208,6 +241,14 @@ async function act(db: AppDatabase, event: Stripe.Event, ctx: Ctx): Promise<void
   switch (event.type) {
     case "checkout.session.completed": {
       const s = event.data.object as unknown as CheckoutSessionish;
+      if (topUpFrom(s.metadata)) {
+        // A delayed payment method finishes later, with async_payment_succeeded.
+        if (s.payment_status === "paid") await topUpPaid(db, event, s, ctx);
+        return;
+      }
+      // Only a subscription's checkout changes the subscription; any other one-off
+      // payment this app did not make is acknowledged and left alone.
+      if (s.mode && s.mode !== "subscription") return;
       const userId = s.client_reference_id ?? s.metadata?.userId ?? null;
       if (userId) {
         await upsertSubscriptionByUserId(db, {
@@ -215,10 +256,19 @@ async function act(db: AppDatabase, event: Stripe.Event, ctx: Ctx): Promise<void
           status: "active",
           stripeCustomerId: idOf(s.customer),
           stripeSubscriptionId: idOf(s.subscription),
+          // The plan bought, so its tier applies at once (#1416); absent on a session
+          // made before the checkout wrote it, which leaves the stored price alone.
+          ...(s.metadata?.price_id ? { priceId: s.metadata.price_id } : {}),
         });
       }
       return;
     }
+    case "checkout.session.async_payment_succeeded": {
+      const s = event.data.object as unknown as CheckoutSessionish;
+      if (topUpFrom(s.metadata)) await topUpPaid(db, event, s, ctx);
+      return;
+    }
+    case "customer.subscription.created":
     case "customer.subscription.updated":
     case "customer.subscription.deleted": {
       const sub = event.data.object as unknown as Subscriptionish;
@@ -230,20 +280,43 @@ async function act(db: AppDatabase, event: Stripe.Event, ctx: Ctx): Promise<void
         const patch: SubscriptionPatch = {
           status: newStatus,
           stripeSubscriptionId: sub.id,
-          priceId: item?.price?.id ?? null,
+          priceId: planPriceId(sub.items?.data),
           currentPeriodEnd: toDate(sub.current_period_end ?? item?.current_period_end),
           trialEndsAt: toDate(sub.trial_end),
         };
+        const existing = await getSubscriptionByStripeCustomerId(db, customerId);
+        // A creation that arrives after the checkout finished, still "incomplete", must
+        // not undo the active status the checkout set (Stripe does not order events).
+        if (event.type === "customer.subscription.created" && existing && newStatus === "incomplete") {
+          delete patch.status;
+        }
         // Keep the grace anchor consistent regardless of event ordering: entering
         // past_due sets it (preserving any earlier invoice.payment_failed stamp),
         // any other status clears it so a future failure starts a fresh window.
-        if (newStatus === "past_due") {
-          const existing = await getSubscriptionByStripeCustomerId(db, customerId);
+        if (patch.status === "past_due") {
           patch.pastDueAt = existing?.pastDueAt ?? toDate(event.created) ?? new Date();
-        } else {
+        } else if (patch.status !== undefined) {
           patch.pastDueAt = null;
         }
-        await updateSubscriptionByStripeCustomerId(db, customerId, patch);
+        const updated = await updateSubscriptionByStripeCustomerId(db, customerId, patch);
+        // The creation can arrive before the checkout's completion: the subscription's
+        // own metadata names the account (written by the checkout), so the plan is
+        // stored at once rather than waiting for the next update.
+        const userId = sub.metadata?.user_id;
+        if (updated === 0 && event.type === "customer.subscription.created" && userId) {
+          if (await getUserById(db, userId)) {
+            await upsertSubscriptionByUserId(db, {
+              userId,
+              status: newStatus,
+              stripeCustomerId: customerId,
+              stripeSubscriptionId: sub.id,
+              priceId: patch.priceId,
+              currentPeriodEnd: patch.currentPeriodEnd,
+              trialEndsAt: patch.trialEndsAt,
+              pastDueAt: patch.pastDueAt ?? null,
+            });
+          }
+        }
       }
       return;
     }
@@ -266,6 +339,14 @@ async function act(db: AppDatabase, event: Stripe.Event, ctx: Ctx): Promise<void
       // retrying them; the template only acts on the events above.
       return;
   }
+}
+
+/** A paid credit top-up: its credits added once per session, with a receipt. */
+function topUpPaid(db: AppDatabase, event: Stripe.Event, s: CheckoutSessionish, ctx: Ctx): Promise<void> {
+  return creditTopUpPaid(db, s, toDate(event.created) ?? ctx.now, {
+    appName: ctx.appName,
+    report: ctx.report ?? defaultReport,
+  });
 }
 
 async function invoiceFacts(db: AppDatabase, inv: Invoiceish): Promise<InvoiceFacts & { email: string | null }> {
@@ -310,13 +391,18 @@ async function invoicePaid(db: AppDatabase, event: Stripe.Event, ctx: Ctx): Prom
   }
   if (!(await claimReceipt(db, facts.stripeInvoiceId, ctx.now))) return;
   try {
-    await sendEmail(email, paymentReceiptTemplate, {
-      appName: ctx.appName ?? "App",
-      amount,
-      currency: facts.currency ?? "gbp",
-      paidAt,
-      invoiceUrl: facts.hostedInvoiceUrl,
-    });
+    await queueEmail(
+      email,
+      paymentReceiptTemplate,
+      {
+        appName: ctx.appName ?? "App",
+        amount,
+        currency: facts.currency ?? "gbp",
+        paidAt: paidAt.toISOString(),
+        invoiceUrl: facts.hostedInvoiceUrl,
+      },
+      { db, key: `receipt:${facts.stripeInvoiceId}`, userId: facts.userId },
+    );
   } catch (err) {
     await releaseReceipt(db, facts.stripeInvoiceId, ctx.now);
     throw err;
@@ -360,15 +446,21 @@ async function invoiceFailed(db: AppDatabase, event: Stripe.Event, ctx: Ctx): Pr
   if (!(await claimDunningEmail(db, facts.stripeInvoiceId, step))) return;
   const base = ctx.baseUrl?.replace(/\/+$/, "") ?? null;
   try {
-    await sendEmail(email, paymentFailedTemplate, {
-      appName: ctx.appName ?? "App",
-      step,
-      amount: facts.amountDue ?? 0,
-      currency: facts.currency ?? "gbp",
-      updateCardUrl: base ? `${base}/reactivate` : (facts.hostedInvoiceUrl ?? ""),
-      payNowUrl: facts.hostedInvoiceUrl,
-      nextAttemptAt,
-    });
+    await queueEmail(
+      email,
+      paymentFailedTemplate,
+      {
+        appName: ctx.appName ?? "App",
+        step,
+        amount: facts.amountDue ?? 0,
+        currency: facts.currency ?? "gbp",
+        updateCardUrl: base ? `${base}/reactivate` : (facts.hostedInvoiceUrl ?? ""),
+        payNowUrl: facts.hostedInvoiceUrl,
+        // dates as text: a queued email's data is plain JSON (lib/jobs/email.ts)
+        nextAttemptAt: nextAttemptAt?.toISOString() ?? null,
+      },
+      { db, key: `dunning:${facts.stripeInvoiceId}:${step}`, userId: facts.userId },
+    );
   } catch (err) {
     await releaseDunningEmail(db, facts.stripeInvoiceId, step);
     throw err;
@@ -403,16 +495,22 @@ async function disputeOpened(db: AppDatabase, event: Stripe.Event, ctx: Ctx): Pr
   }
   const rate = await disputeRate90d(db, ctx.now);
   try {
-    await sendEmail(ctx.ownerEmail, disputeOpenedTemplate, {
-      appName: ctx.appName ?? "App",
-      amount: facts.amount ?? 0,
-      currency: facts.currency ?? "gbp",
-      reason: facts.reason ?? "not given",
-      evidenceDueBy: facts.evidenceDueBy,
-      disputeId: facts.stripeDisputeId,
-      disputes90d: rate.disputes,
-      paidInvoices90d: rate.paidInvoices,
-    });
+    // To the app's owner, about no customer account: it belongs to the app.
+    await queueEmail(
+      ctx.ownerEmail,
+      disputeOpenedTemplate,
+      {
+        appName: ctx.appName ?? "App",
+        amount: facts.amount ?? 0,
+        currency: facts.currency ?? "gbp",
+        reason: facts.reason ?? "not given",
+        evidenceDueBy: facts.evidenceDueBy?.toISOString() ?? null,
+        disputeId: facts.stripeDisputeId,
+        disputes90d: rate.disputes,
+        paidInvoices90d: rate.paidInvoices,
+      },
+      { db, key: `dispute:${facts.stripeDisputeId}`, userId: null },
+    );
   } catch (err) {
     // Forget the dispute so Stripe's retry records it again and re-sends the alert.
     await forgetDispute(db, facts.stripeDisputeId);

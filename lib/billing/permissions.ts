@@ -20,6 +20,11 @@
 // and the payment's fee. Those run with the Stripe-Account header on the owner's
 // account; the restricted key needs the same permissions for connected accounts.
 //
+// Pricing options (PiersAG/app-business-core#379, #1416) add one call: metered usage
+// reports each counted action to a Stripe meter (lib/pricing/stripe-meter.ts). Buying a
+// pack of credits is a Checkout Session like the subscription's, so it needs no new
+// permission.
+//
 // Signature checks on incoming webhooks (webhooks.constructEvent) are done
 // locally with the endpoint's signing secret and need no key permission.
 
@@ -42,7 +47,7 @@ export const STRIPE_PERMISSIONS: readonly StripePermission[] = [
     call: "create",
     permission: "Checkout Sessions",
     access: "Write",
-    why: "Start a subscription (app/api/billing/checkout/route.ts), and open a client's payment page on the owner's connected account (lib/payments/stripe-calls.ts).",
+    why: "Start a subscription (app/api/billing/checkout/route.ts), sell a pack of credits (app/api/billing/credits/route.ts, #379), and open a client's payment page on the owner's connected account (lib/payments/stripe-calls.ts).",
   },
   {
     resource: "billingPortal.sessions",
@@ -99,6 +104,13 @@ export const STRIPE_PERMISSIONS: readonly StripePermission[] = [
     permission: "Invoices",
     access: "Read",
     why: "Find the payment behind a repeating payment's invoice (lib/payments/stripe-calls.ts, #401).",
+  },
+  {
+    resource: "billing.meterEvents",
+    call: "create",
+    permission: "Meter Events",
+    access: "Write",
+    why: "Report a counted action to the app's Stripe meter, with metered usage on (lib/pricing/stripe-meter.ts, #379).",
   },
 ];
 
