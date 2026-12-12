@@ -22,6 +22,7 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { paymentEvents } from "@/lib/schema";
 import type { AppDatabase } from "@/lib/users";
+import type { PaymentRequest } from "@/lib/schema";
 import type { PaymentsStripe } from "@/lib/payments/types";
 import { flagsFromStripeAccount } from "@/lib/payments/account-state";
 import { saveAccountFlags, tenantForAccount } from "@/lib/payments/accounts";
@@ -50,6 +51,12 @@ export interface ConnectDeps {
   openTenant: (tenantId: string) => Promise<AppDatabase>;
   stripe: PaymentsStripe;
   report: (message: string, context: Record<string, unknown>) => Promise<void>;
+  /**
+   * Told each time a checkout payment leaves a request paid (a retried notice tells it again, so
+   * it finishes what a failed delivery started). Booking confirms the booking a request pays
+   * for (lib/booking/payment.ts, issue 371); its failure fails the delivery, so Stripe retries.
+   */
+  onPaid?: (tenantId: string, tenant: AppDatabase, request: PaymentRequest) => Promise<void>;
 }
 
 export type Outcome = "applied" | "duplicate" | "ignored";
@@ -150,7 +157,12 @@ async function apply(d: ConnectDeps, event: ConnectEvent): Promise<Outcome> {
     if (!paymentIntentId && invoiceId) paymentIntentId = await d.stripe.invoicePaymentIntent(accountId, invoiceId);
     const breakdown = paymentIntentId ? await d.stripe.paymentBreakdown(accountId, paymentIntentId) : null;
     const s = { paymentIntentId, subscriptionId, invoiceId, breakdown, paidAt };
-    if (await settleRequest(tenant, req.id, s)) return "applied";
+    const told = async (): Promise<Outcome> => {
+      const paid = await getRequest(tenant, req.id);
+      if (paid && d.onPaid) await d.onPaid(tenantId, tenant, paid);
+      return "applied";
+    };
+    if (await settleRequest(tenant, req.id, s)) return told();
     // Already paid — by this same payment's invoice notice, or by another payment.
     const paid = (await getRequest(tenant, req.id))!;
     if (otherPayment(paid.paymentIntentId, paymentIntentId) || otherPayment(paid.stripeSubscriptionId, subscriptionId)) {
@@ -158,7 +170,7 @@ async function apply(d: ConnectDeps, event: ConnectEvent): Promise<Outcome> {
       return "ignored";
     }
     await completeSettlement(tenant, req.id, s);
-    return "applied";
+    return told();
   }
 
   // invoice.paid — a recurring request's payment.

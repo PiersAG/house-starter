@@ -71,6 +71,7 @@ export const stripeCalls: PaymentsStripe = {
       cancel_url: input.cancelUrl,
       metadata: input.metadata,
       ...(input.customerEmail ? { customer_email: input.customerEmail } : {}),
+      ...(input.expiresAt ? { expires_at: Math.floor(input.expiresAt.getTime() / 1000) } : {}),
       ...(input.recurring
         ? { subscription_data: { metadata: input.metadata } }
         : { payment_intent_data: { metadata: input.metadata } }),

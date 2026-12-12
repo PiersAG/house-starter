@@ -23,6 +23,11 @@ export interface CheckoutInput {
   /** Echoed back on the Connect notice, so the payment finds its request. */
   metadata: { app_id: string; tenant_id: string; request_id: string };
   customerEmail: string | null;
+  /**
+   * When Stripe closes the page (between 30 minutes and 24 hours ahead, Stripe's range); none:
+   * Stripe's own 24 hours. Booking matches it to the slot's hold (booking spec B3, issue 371).
+   */
+  expiresAt?: Date;
 }
 
 /** A payment page Stripe made: its id, its address and when Stripe stops taking payment on it. */

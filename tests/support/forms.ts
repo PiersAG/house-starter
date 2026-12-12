@@ -28,6 +28,22 @@ export type FormEntry = {
 const RESET_TOKEN = "browser-suite-sample-token-0000";
 
 export const FORMS: Record<string, FormEntry> = {
+  "booking-manual": {
+    source: "app/dashboard/bookings/BookingsControls.tsx",
+    path: "/dashboard/bookings",
+    signedIn: true,
+    submit: /book in/i,
+    typed: true,
+    requiresFlag: "booking",
+  },
+  "booking-service": {
+    source: "app/dashboard/bookings/BookingsSetup.tsx",
+    path: "/dashboard/bookings",
+    signedIn: true,
+    submit: /add service/i,
+    typed: true,
+    requiresFlag: "booking",
+  },
   "message-thread": {
     source: "app/dashboard/messages/MessagesControls.tsx",
     path: "/dashboard/messages",

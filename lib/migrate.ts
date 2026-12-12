@@ -40,10 +40,7 @@ import type { AppDatabase } from "@/lib/users";
 import { SESSION_CATALOG_SQL } from "@/lib/session/sql";
 import { OPERATIONS_CATALOG_SQL } from "@/lib/migrations/operations-sql";
 import { USAGE_CATALOG_SQL } from "@/lib/usage/sql";
-import { PAYMENTS_CATALOG_SQL, PAYMENTS_TENANT_SQL } from "@/lib/payments/sql";
-import { COMMS_CATALOG_SQL, COMMS_TENANT_SQL } from "@/lib/comms/sql";
-import { JOBS_CATALOG_SQL } from "@/lib/jobs/sql";
-import { PRICING_CATALOG_SQL } from "@/lib/pricing/sql";
+import { CAPABILITY_CATALOG_SQL, CAPABILITY_TENANT_SQL } from "@/lib/capability-sql";
 
 /**
  * Idempotent DDL for the CATALOG (control-plane) database. Kept in sync with
@@ -329,7 +326,7 @@ CREATE TABLE IF NOT EXISTS erasures (
   tenant_id TEXT,
   requested_at INTEGER NOT NULL,
   erased_at INTEGER NOT NULL
-);` + OPERATIONS_CATALOG_SQL + USAGE_CATALOG_SQL + PAYMENTS_CATALOG_SQL + COMMS_CATALOG_SQL + JOBS_CATALOG_SQL + PRICING_CATALOG_SQL;
+);` + OPERATIONS_CATALOG_SQL + USAGE_CATALOG_SQL + CAPABILITY_CATALOG_SQL;
 
 /**
  * Idempotent DDL for a TENANT (data-plane) database — one customer's own rows.
@@ -379,7 +376,7 @@ CREATE TABLE IF NOT EXISTS record_events (
   occurred_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 CREATE INDEX IF NOT EXISTS record_events_by_record ON record_events (entity, entity_key, version);
-` + PAYMENTS_TENANT_SQL + COMMS_TENANT_SQL;
+` + CAPABILITY_TENANT_SQL;
 
 /**
  * Both halves. What `migrate()` applies by default, so a shared-mode app (one

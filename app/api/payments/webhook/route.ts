@@ -18,6 +18,9 @@ import { stripeCalls } from "@/lib/payments/stripe-calls";
 import { recordError } from "@/lib/observability/error-log";
 import { withRequestLog } from "@/lib/observability/with-request-log";
 import { withRouteLimit } from "@/lib/abuse/route-limit";
+import { isCapabilityEnabled } from "@/lib/capabilities/flags";
+import { bookingPaid } from "@/lib/booking/payment";
+import { bookingDeps } from "@/lib/booking/route-context";
 
 export const runtime = "nodejs";
 const ROUTE = "/api/payments/webhook";
@@ -49,6 +52,11 @@ async function handlePOST(request: Request): Promise<Response> {
         stripe: stripeCalls,
         report: async (message, context) => {
           await recordError({ message: `payments: ${message}`, route: ROUTE, method: "POST", context });
+        },
+        // A booking's payment confirms the booking (app-business-core issue 371, booking spec B4, R3).
+        onPaid: async (tenantId, tenant, paid) => {
+          if (!isCapabilityEnabled("booking")) return;
+          await bookingPaid(await bookingDeps(tenantId, tenant, new URL(request.url).origin, ROUTE, "POST"), paid);
         },
       },
       event,
