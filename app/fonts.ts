@@ -11,12 +11,18 @@
 // app/layout.tsx puts themeFontClassName on <html>; tailwind.config.ts
 // reads the variables it sets (--font-theme-sans, --font-theme-display).
 //
+// display "optional" (app-business-core issue 765): the font is used only if
+// it is ready as the page first draws; otherwise this visit keeps the matched
+// fallback font and the next visit has it from the cache. With "swap" a
+// slow connection drew the page, then redrew it in the new font a second later,
+// and the sign-up card jumped (layout shift 0.14 on the slow phone test).
+//
 // Theme: neutral — Public Sans for text and headings.
 import { Public_Sans } from "next/font/google";
 
 const text = Public_Sans({
   subsets: ["latin"],
-  display: "swap",
+  display: "optional",
   variable: "--font-theme-sans",
 });
 

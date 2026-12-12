@@ -69,6 +69,20 @@ x-csrf-token. Third-party scripts: config/third-party.ts and
 components/ThirdPartyScripts.tsx only. Storage is private. Details:
 docs/data-protection.md.
 
+# Fast on a slow phone (app-business-core #765; docs/performance.md)
+
+Every page stays within config/performance-budgets.ts: what its first load
+downloads (checked on the build, layouts included), when its main content
+appears, how much it jumps and how fast typing answers on the slow-connection
+test, and memory after many trips between pages. Load a heavy library only
+where it is used: next/dynamic for anything not shown at first paint (a menu,
+a chart, an editor), never on every page. Animate and transition only
+transform, opacity and colours: no transition-all, never a size, position,
+margin or padding. Every effect that starts a listener, timer, observer,
+connection or subscription returns the clean-up that stops it. Fonts come only
+from app/fonts.ts (display "optional", so a slow connection never redraws the
+page). Raising a budget is a recorded decision, never a quiet edit.
+
 # Slow work goes on the background queue (app-business-core #786; docs/background-jobs.md)
 
 Never do heavy or slow work inside the request: answer first, work after. Emails

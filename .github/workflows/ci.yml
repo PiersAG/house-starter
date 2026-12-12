@@ -943,6 +943,12 @@ jobs:
       - name: Oldest supported browser runs every shipped script
         run: npm run check:browser-floor
 
+      # config/performance-budgets.ts (app-business-core issue 765, "bundle size
+      # optimization"): what each page's first load downloads, layouts included,
+      # compressed, within its budget; the slow connection pays for every kilobyte.
+      - name: Every page within its download budget
+        run: npm run check:bundle-size
+
       # E2E_PREBUILT: Playwright starts the build above instead of building again.
       - name: Accessibility and awkward-input suites
         env:

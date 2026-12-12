@@ -166,8 +166,15 @@ export default defineConfig({
       name: p.name,
       testDir: "./tests/awkward",
       // The full form matrix and the server tests run once, in Chromium; every
-      // browser and device runs the first-visit journeys.
-      testMatch: p.name === "awkward-chromium" ? /\.spec\.ts$/ : /journeys\.spec\.ts$/,
+      // browser and device runs the first-visit journeys. The page-speed and memory
+      // measurements (performance.spec.ts, issue 765) need Chromium's own reports, so
+      // they run in the Chromium-based projects: desktop and the two slow ones.
+      testMatch:
+        p.name === "awkward-chromium"
+          ? /\.spec\.ts$/
+          : p.slow
+            ? /(journeys|performance)\.spec\.ts$/
+            : /journeys\.spec\.ts$/,
       use: { ...p.use, ...("webkit" in p ? { baseURL: WEBKIT_BASE_URL } : {}) },
       metadata: { slow: p.slow },
     })),
