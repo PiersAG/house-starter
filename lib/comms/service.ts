@@ -12,7 +12,7 @@ import type { AppDatabase } from "@/lib/users";
 import { CommsRefusal, optionalEmail, requireBody, requireName } from "@/lib/comms/input";
 import { issueLink, linkPath, removeThreadLinks, resolveLink } from "@/lib/comms/links";
 import { addMessage, createThread, deleteThread, getThread, listMessages, markRead } from "@/lib/comms/threads";
-import { noticeChannels, ownerEmail, quietHoldSeconds, readPrefs, senderName, type Mailer, type NoticePrefs } from "@/lib/comms/notify";
+import { noticeChannels, ownerAccount, quietHoldSeconds, readPrefs, senderName, type Mailer, type NoticePrefs } from "@/lib/comms/notify";
 import { jobsConfig } from "@/config/jobs";
 import type { Message, MessageThread } from "@/lib/schema";
 
@@ -68,10 +68,12 @@ async function noticeToClient(w: Workspace, thread: MessageThread): Promise<Emai
   if (!noticeChannels("message", prefs, now).has("email") && hold === null) return "not_sent";
   try {
     const token = await issueLink(w.catalog, w.tenantId, "thread", thread.id);
+    // The waiting email belongs to the workspace owner's account: erasing it removes it (issue 1416).
+    const owner = await ownerAccount(w.catalog, w.tenantId);
     await w.mailer.sendClientNotice(
       thread.clientEmail,
       { appName: w.appName, fromName: await senderName(w.tenant, w.appName), url: `${w.origin}${linkPath(token)}` },
-      hold === null ? undefined : { delaySeconds: hold },
+      { userId: owner?.id ?? null, ...(hold === null ? {} : { delaySeconds: hold }) },
     );
     return hold === null ? "sent" : "held";
   } catch (err) {
@@ -86,13 +88,13 @@ async function noticeToOwner(w: Workspace, thread: MessageThread): Promise<Email
   const prefs = await readPrefs(stores(w));
   const hold = holdFor(prefs, now);
   if (!noticeChannels("message", prefs, now).has("email") && hold === null) return "not_sent";
-  const to = await ownerEmail(w.catalog, w.tenantId);
-  if (!to) return "not_sent";
+  const owner = await ownerAccount(w.catalog, w.tenantId);
+  if (!owner) return "not_sent";
   try {
     await w.mailer.sendOwnerNotice(
-      to,
+      owner.email,
       { appName: w.appName, clientName: thread.clientName, url: `${w.origin}/dashboard/messages` },
-      hold === null ? undefined : { delaySeconds: hold },
+      { userId: owner.id, ...(hold === null ? {} : { delaySeconds: hold }) },
     );
     return hold === null ? "sent" : "held";
   } catch (err) {

@@ -141,20 +141,25 @@ export async function senderName(tenant: AppDatabase, appName: string): Promise<
   return cleanName(rows[0]?.label) ?? appName;
 }
 
-/** The workspace owner's sign-in address, for the owner's notices. */
-export async function ownerEmail(catalog: AppDatabase, tenantId: string): Promise<string | null> {
+/** The workspace owner's account and sign-in address, for the owner's notices. */
+export async function ownerAccount(catalog: AppDatabase, tenantId: string): Promise<{ id: string; email: string } | null> {
   const rows = await catalog
-    .select({ email: users.email })
+    .select({ id: users.id, email: users.email })
     .from(users)
     .where(and(eq(users.tenantId, tenantId), eq(users.role, "owner")))
     .limit(1)
     .all();
-  return rows[0]?.email ?? null;
+  return rows[0] ?? null;
 }
 
-/** `delaySeconds`: hold the email that long (quiet hours); needs the background queue. */
+/**
+ * `delaySeconds`: hold the email that long (quiet hours); needs the background queue.
+ * `userId`: the account the notice belongs to (the workspace owner's), so erasing that
+ * account removes the waiting email too (issue 1416).
+ */
 export interface MailOptions {
   delaySeconds?: number;
+  userId?: string | null;
 }
 
 export interface Mailer {

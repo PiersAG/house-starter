@@ -48,9 +48,10 @@ export function longDate(d: Date): string {
 }
 
 /** The "we have received your request" email, through the background queue (issue 786). Never throws. */
-export async function sendDeletionRequested(email: string, deletionDueAt: Date): Promise<void> {
+export async function sendDeletionRequested(email: string, deletionDueAt: Date, userId?: string | null): Promise<void> {
   try {
-    await queueEmail(email, deletionRequestedTemplate, { eraseOn: longDate(deletionDueAt) });
+    // The account it is about, so the erasure removes the waiting email too (issue 1416).
+    await queueEmail(email, deletionRequestedTemplate, { eraseOn: longDate(deletionDueAt) }, { userId: userId ?? null });
   } catch (e) {
     console.error("privacy: the deletion-request email failed", e instanceof Error ? e.message : e);
   }

@@ -46,6 +46,8 @@ describe("the permission list matches the code", () => {
       // client payments (app-business-core issue 401): Connect, on the owner's account
       "accountLinks.create",
       "accounts.retrieve",
+      // metered usage (app-business-core issue 379): a usage event to the app's meter
+      "billing.meterEvents.create",
       "billingPortal.sessions.create",
       "checkout.sessions.create",
       "invoices.retrieve",

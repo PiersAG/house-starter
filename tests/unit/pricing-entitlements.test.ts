@@ -23,7 +23,7 @@ import {
   usageRefusal,
 } from "@/lib/pricing/entitlements";
 
-const OFF: PricingSwitches = { tiers: false, yearly: false, promotionCodes: false, credits: false, regionalPricing: false };
+const OFF: PricingSwitches = { tiers: false, yearly: false, promotionCodes: false, credits: false, regionalPricing: false, meteredUsage: false, creditTopUps: false };
 const CONFIG: PricingConfig = {
   tiers: {
     solo: { label: "Solo", rank: 1, capabilities: ["comms"], limits: { "report.generated": { max: 3, per: "day" } }, includedCredits: 10 },
@@ -33,6 +33,8 @@ const CONFIG: PricingConfig = {
   creditCosts: { "report.generated": 4 },
   creditPeriod: "month",
   regions: {},
+  meters: {},
+  creditPacks: {},
 };
 const PRICES = { default: "price_default", solo: "price_solo", team: "price_team", "team.year": "price_team_year" };
 const ctx = (on: Partial<PricingSwitches> = {}): PricingContext => ({ switches: { ...OFF, ...on }, config: CONFIG, priceIds: PRICES });
@@ -134,7 +136,7 @@ describe("credits (Matt Murphy #258 (2))", () => {
   it("OFF: nothing is counted and nothing refused", async () => {
     const uid = await account("c-off@example.com", "price_solo");
     await used(uid, 50);
-    expect(await creditBalance(db, uid, ctx(), NOW)).toEqual({ included: null, spent: 0, left: null, resetsAt: null });
+    expect(await creditBalance(db, uid, ctx(), NOW)).toEqual({ included: null, spent: 0, left: null, bought: 0, resetsAt: null });
     expect(await usageRefusal(db, uid, "report.generated", 1, ctx(), NOW)).toBeNull();
   });
 

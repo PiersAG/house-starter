@@ -5,3 +5,4 @@
 import "server-only";
 
 import "@/lib/jobs/email";
+import "@/lib/pricing/metering";

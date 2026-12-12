@@ -15,8 +15,9 @@
 //   • the per-app switch `subscription_active` → rewrites config/billing.ts
 //   • the per-app switch `error_tracking` → rewrites config/error-tracking.ts
 //   • the per-app switch `background_jobs` → rewrites config/jobs.ts
-//   • the per-app switches `pricing_options` → rewrites config/pricing.ts (all five
-//     pricing options at once: tiers, yearly, promotion codes, credits, regional prices)
+//   • the per-app switches `pricing_options` → rewrites config/pricing.ts (all seven
+//     pricing options at once: tiers, yearly, promotion codes, credits, regional prices,
+//     metered usage, credit top-ups)
 //
 // subscription_active is NOT a kernel flag and NOT a capability flag: it is the
 // per-app ACTIVE state of a kernel part (capability-model-spec §2.1). The kernel
@@ -63,7 +64,7 @@ const PER_APP_SWITCHES = {
     file: "config/pricing.ts",
     record: "pricingSwitches",
     key: "tiers",
-    also: ["yearly", "promotionCodes", "credits", "regionalPricing"],
+    also: ["yearly", "promotionCodes", "credits", "regionalPricing", "meteredUsage", "creditTopUps"],
   },
 };
 

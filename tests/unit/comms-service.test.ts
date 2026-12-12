@@ -37,7 +37,7 @@ import type { Mailer } from "@/lib/comms/notify";
 const ORIGIN = "https://app.example.com";
 let catalog: AppDatabase;
 let tenants: Record<string, AppDatabase>;
-let sent: { to: string; kind: "client" | "owner"; data: Record<string, unknown>; options?: { delaySeconds?: number } }[];
+let sent: { to: string; kind: "client" | "owner"; data: Record<string, unknown>; options?: { delaySeconds?: number; userId?: string | null } }[];
 let reports: string[];
 let failMail: boolean;
 const wasOn = enabledCapabilities.comms;
@@ -141,7 +141,8 @@ describe("the owner (C1, C2, C4, C5)", () => {
     if (jobsConfig.enabled) {
       expect(emailed).toBe("held");
       expect(sent).toHaveLength(1);
-      expect(sent[0].options).toEqual({ delaySeconds: 90 * 60 });
+      // held, and tied to the workspace owner's account so erasing it removes the email (issue 1416)
+      expect(sent[0].options).toEqual({ delaySeconds: 90 * 60, userId: "u_a" });
     } else {
       expect(emailed).toBe("not_sent");
       expect(sent).toEqual([]);
@@ -192,7 +193,8 @@ describe("the client, through the private link (C6)", () => {
     await clientReply(clientDeps(), token, { body: "Tuesday is fine, secret details", emailMe: true });
     expect((await listMessages(tenants.t_a, id)).map((m) => m.sender)).toEqual(["owner", "client"]);
     expect((await getThread(tenants.t_a, id))!.ownerUnread).toBe(1);
-    expect(sent).toEqual([{ to: "owner-a@example.com", kind: "owner", data: { appName: "Test App", clientName: "Alex O'Neill", url: `${ORIGIN}/dashboard/messages` } }]);
+    // the waiting email is tied to the owner's account, so erasing it removes the email (issue 1416)
+    expect(sent).toEqual([{ to: "owner-a@example.com", kind: "owner", data: { appName: "Test App", clientName: "Alex O'Neill", url: `${ORIGIN}/dashboard/messages` }, options: { userId: "u_a" } }]);
     await ownerRead(ws(), id);
     expect((await getThread(tenants.t_a, id))!.ownerUnread).toBe(0);
   });

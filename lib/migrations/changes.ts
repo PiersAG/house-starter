@@ -26,6 +26,7 @@
 
 import { COMMS_SCHEMA_CHANGES } from "@/lib/migrations/changes-comms";
 import { JOBS_SCHEMA_CHANGES } from "@/lib/migrations/changes-jobs";
+import { PRICING_SCHEMA_CHANGES } from "@/lib/migrations/changes-pricing";
 
 export type Plane = "catalog" | "tenant";
 
@@ -432,4 +433,6 @@ export const SCHEMA_CHANGES: SchemaChange[] = [
   },
   // Background jobs (issue 786): kept beside this list, like messaging.
   ...JOBS_SCHEMA_CHANGES,
+  // Credit top-ups (issue 379): kept beside this list, like messaging.
+  ...PRICING_SCHEMA_CHANGES,
 ];

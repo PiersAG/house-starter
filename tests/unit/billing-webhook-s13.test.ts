@@ -2,8 +2,18 @@
 // against a REAL in-memory libSQL database brought to the current schema by the
 // one migration path — same pattern as tests/unit/billing.test.ts. Emails run in
 // log mode and are read back from the capture buffer.
+//
+// The background queue is OFF here: these tests hold the webhook's emails to being sent
+// at once, inside the event, when the queue is switched off — the behaviour before the
+// queue. With the queue ON they become queued jobs (app-business-core issue 1416);
+// tests/unit/billing-webhook-queue.test.ts holds that state.
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/config/jobs", async (importOriginal) => {
+  const real = (await importOriginal()) as typeof import("@/config/jobs");
+  return { ...real, jobsConfig: { ...real.jobsConfig, enabled: false } };
+});
 import { drizzle } from "drizzle-orm/libsql";
 import { eq } from "drizzle-orm";
 import type { Client } from "@libsql/client";

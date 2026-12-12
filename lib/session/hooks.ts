@@ -83,7 +83,7 @@ export async function onSessionStart(db: AppDatabase, token: JWT, deps: SessionH
           whenUtc: new Date().toISOString().slice(0, 16).replace("T", " "),
           revokeUrl: `${base}/sessions/revoke?t=${encodeURIComponent(revokeToken(sessionId, userId))}`,
           securityUrl: `${base}/account/security`,
-        });
+        }, userId);
       }
     }
   } catch (error) {

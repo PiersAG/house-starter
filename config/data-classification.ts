@@ -285,6 +285,8 @@ export const DATA_CLASSIFICATION: Record<string, Record<string, ColumnClass>> = 
   // Issue 757: the email provider's delivery reports. No address or content.
   emailEvents: { id: internal, receivedAt: internal, type: internal, messageId: internal, bounceKind: internal },
   billableEvents: { id: internal, userId: internal, action: own, quantity: own, occurredAt: own },
+  // Issue 379: credits bought and spent. The account sees its own balance; Stripe's ids stay on the server.
+  creditLedger: { id: internal, userId: internal, delta: own, reason: own, ref: internal, createdAt: own },
   // Client payments (issue 401). The request's own id is the owner's handle on it (the
   // board's "make payment link" button names it); Stripe's ids stay on the server.
   paymentAccounts: {

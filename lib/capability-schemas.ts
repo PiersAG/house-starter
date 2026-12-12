@@ -6,3 +6,4 @@
 export * from "@/lib/payments/schema";
 export * from "@/lib/comms/schema";
 export * from "@/lib/jobs/schema";
+export * from "@/lib/pricing/schema";

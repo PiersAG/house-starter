@@ -19,6 +19,7 @@ import { resetPasswordTemplate } from "@/lib/email/templates/reset-password";
 import { commsClientNoticeTemplate, commsOwnerNoticeTemplate } from "@/lib/email/templates/comms";
 import { deletionCompletedTemplate, deletionRequestedTemplate } from "@/lib/email/templates/account-deletion";
 import { jobDoneTemplate } from "@/lib/email/templates/jobs";
+import { disputeOpenedTemplate, paymentFailedTemplate, paymentReceiptTemplate } from "@/lib/email/templates/billing";
 import { newSignInTemplate } from "@/lib/session/notify";
 import { PermanentJobError, registerJobKind } from "@/lib/jobs/registry";
 import { submitJob, type SubmittedJob } from "@/lib/jobs/queue";
@@ -43,6 +44,10 @@ export function emailTemplates(): Record<string, EmailTemplate<any>> {
       deletionRequestedTemplate,
       deletionCompletedTemplate,
       jobDoneTemplate,
+      // The billing webhook's emails (app-business-core issue 1416).
+      paymentReceiptTemplate,
+      paymentFailedTemplate,
+      disputeOpenedTemplate,
     ].map((t) => [t.name, t]),
   );
 }

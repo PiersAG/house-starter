@@ -55,8 +55,9 @@ function concrete(path: string): string {
 // (lib/pricing/options.ts readPlanBody): one JSON object holding only `tier` and
 // `interval` (checkout) or `flow` (portal). Every malformed or over-posted body is
 // refused there, before any database read or Stripe call, so they are probed like
-// every other write route.
-const BILLING_ROUTES = ["/api/billing/checkout", "/api/billing/portal"];
+// every other write route. Buying credits (app-business-core #379) reads `pack` the same
+// way, once credit top-ups are on (off, it answers 404 before reading the body).
+const BILLING_ROUTES = ["/api/billing/checkout", "/api/billing/portal", "/api/billing/credits"];
 
 const WRITE_ROUTES = discoverAllRoutes(appDir()).filter(
   (r) => r.kind === "api" && isWritable(r),

@@ -33,8 +33,10 @@ the account holder is the same legal entity.
    the price. Put the new **price id** into `config/billing.ts` `priceIds.default`.
 3. **Webhook endpoint:** add an endpoint at `https://<app-url>/api/billing/webhook`
    for these events, and copy its **signing secret**:
-   - `checkout.session.completed`
-   - `customer.subscription.updated`, `customer.subscription.deleted`
+   - `checkout.session.completed`, `checkout.session.async_payment_succeeded`
+     (the second only matters for credit top-ups paid by a delayed method)
+   - `customer.subscription.created`, `customer.subscription.updated`,
+     `customer.subscription.deleted`
    - `invoice.paid`, `invoice.payment_failed`
    - `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`,
      `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`
@@ -45,7 +47,7 @@ the account holder is the same legal entity.
 
    | Permission | Access | Used for |
    |---|---|---|
-   | Checkout Sessions | Write | the subscription checkout, and a client's payment page |
+   | Checkout Sessions | Write | the subscription checkout, a pack of credits, and a client's payment page |
    | Customer portal | Write | the subscription's card and cancel page |
    | Accounts | Write | client payments: make an owner's payout account |
    | Accounts | Write | client payments: read the payout account back |
@@ -54,6 +56,11 @@ the account holder is the same legal entity.
    | Prices | Write | client payments: each request's price |
    | PaymentIntents | Read | client payments: a payment's Stripe fee |
    | Invoices | Read | client payments: a repeating payment's invoice |
+   | Meter Events | Write | metered usage: report a counted action to the app's meter |
+
+   The Meter Events row (app-business-core issue 379) is needed only when the
+   app switches metered usage on (`config/pricing.ts`); it sits under Billing on
+   Stripe's restricted-key page.
 
    The client-payments rows (app-business-core issue 401) act on the owners'
    connected accounts, so grant them for connected accounts too. They are

@@ -14,8 +14,12 @@
 // plan the app's switched-on options offer (yearly, tiers; lib/pricing/plans.ts), each
 // sending its plan as the checkout body; "Change plan" opens Stripe's change-plan page
 // (tiers on only). With every option off there is one "Subscribe" button, as before.
+//
+// Request key (app-business-core issue 786, lib/pricing/request-key.ts): each checkout
+// sends a key made once for this page, so a double click opens one payment page, not two;
+// a new key is made after a failure, so "try again" really tries again.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { CheckoutPlan } from "@/lib/pricing/plans";
 
 type Busy = null | string;
@@ -37,16 +41,20 @@ export function ReactivateActions({
 }) {
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
+  const requestKey = useRef<string | null>(null);
 
   async function go(which: "checkout" | "portal", body: object | null, busyKey: string) {
     setBusy(busyKey);
     setError(null);
+    requestKey.current ??= crypto.randomUUID();
+    let failed = true;
     try {
+      const headers: Record<string, string> = { "x-csrf-token": csrfToken };
+      if (body) headers["content-type"] = "application/json";
+      if (which === "checkout") headers["idempotency-key"] = requestKey.current;
       const res = await fetch(`/api/billing/${which}`, {
         method: "POST",
-        headers: body
-          ? { "x-csrf-token": csrfToken, "content-type": "application/json" }
-          : { "x-csrf-token": csrfToken },
+        headers,
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -55,6 +63,7 @@ export function ReactivateActions({
         reference?: string;
       };
       if (res.ok && data.url) {
+        failed = false;
         window.location.href = data.url;
         return;
       }
@@ -68,6 +77,7 @@ export function ReactivateActions({
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
+      if (failed) requestKey.current = null;
       setBusy(null);
     }
   }
