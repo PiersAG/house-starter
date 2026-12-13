@@ -44,6 +44,8 @@ const POLLING: Record<string, string> = {
     "waits between polls of the payment provider's test clock and event list; each loop checks the state it waits for",
   "tests/integration/proof-owner.ts":
     "waits between reads of the proof's new test owner at the payment provider; each loop checks whether it is ready, with a three-minute limit",
+  "tests/integration/booking-hold-lapse.test.ts":
+    "the proof is a real hold lapsing in real time (app-business-core issue 1462): one loop waits until the clock passes the hold, the other polls the payment provider until it reports the page expired, with a 20-minute limit",
 };
 
 function files(dir: string): string[] {
