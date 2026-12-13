@@ -17,6 +17,10 @@ on:
         description: "Also run client payments against real Stripe test mode (app-business-core issue 401)"
         type: boolean
         default: false
+      booking_lapse_proof:
+        description: "Also wait out a real booking hold on real Stripe test mode, over an hour (app-business-core issue 1462)"
+        type: boolean
+        default: false
 
 concurrency:
   # A hand-started proof run has a group of its own, so it neither cancels nor is
@@ -212,9 +216,16 @@ jobs:
       # runs in the same step, with the same key: its owner-account check on every run that
       # has the real key, and the whole proof only when this run was started with
       # client_payments_proof — then a missing key or a missing signed-up test owner fails.
+      #
+      # Booking's hold lapse in the wild (app-business-core issue 1462; booking spec §7 items 2
+      # and 4): tests/integration/booking-hold-lapse.test.ts waits, in real time, past a real
+      # hold and an approved request's payment window, and reads Stripe closing each page by
+      # itself. Over an hour, so only in a run started with booking_lapse_proof; then a missing
+      # key fails rather than skips.
       - name: Billing grace test-clock (real Stripe test key only; auto-skips without one)
         run: npm run test:integration
         env:
+          BOOKING_LAPSE_PROOF: ${{ inputs.booking_lapse_proof && '1' || '' }}
           STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
           CLIENT_PAYMENTS_PROOF: ${{ inputs.client_payments_proof && '1' || '' }}
 

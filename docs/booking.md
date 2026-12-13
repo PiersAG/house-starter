@@ -17,6 +17,20 @@ once per booking. Every CI run with the template's real Stripe test key pays, co
 cancels and refunds bookings on Stripe's test mode through the app's own code
 (`tests/integration/booking-refund.test.ts`).
 
+Two proofs run only when started on purpose (app-business-core issue 1462):
+
+- **A hold lapsing in the wild** (spec §7 items 2 and 4): a CI run started by hand with
+  `booking_lapse_proof` waits, in real time, past a real held booking and an approved
+  request's payment window (the owner's shortest, one hour), reads Stripe closing each
+  payment page by itself, and checks the app shows each booking released and lets another
+  client take the time (`tests/integration/booking-hold-lapse.test.ts`, over an hour).
+- **No double booking on a hosted database** (spec R1, B5; issue 747): the factory's database
+  job (app-business-core `k9coach-db-migrate.yml`, mode `booking_proof`) gives a one-hour
+  token for the template's Turso preview database `house-starter-preview`, and
+  `tests/integration/booking-hosted-overlap.test.ts` sends overlapping bookings at the same
+  moment on separate connections: one is stored, the rest are refused by the trigger, and
+  through the app the second client is told the time was just taken.
+
 ## What the owner sets up (Bookings page)
 
 - **Services** (A1): name, length, price (empty for free) and places per session — more
