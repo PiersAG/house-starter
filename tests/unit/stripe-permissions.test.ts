@@ -54,6 +54,8 @@ describe("the permission list matches the code", () => {
       "paymentIntents.retrieve",
       "prices.create",
       "products.create",
+      // booking (app-business-core issue 371): paying a cancelled booking back
+      "refunds.create",
       // the owner's account is made through Accounts v2 (#401, Stripe's requirement)
       "v2.core.accounts.create",
     ]);

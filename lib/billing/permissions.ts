@@ -25,6 +25,11 @@
 // pack of credits is a Checkout Session like the subscription's, so it needs no new
 // permission.
 //
+// Booking (PiersAG/app-business-core#371) adds one call: paying a booking back, on the
+// owner's connected account, when it is cancelled outside the cutoff, when the owner
+// cancels it or its class session, or when its payment came after the slot was taken
+// (lib/booking/stripe-calls.ts). Its payment page and price are client payments' calls.
+//
 // Signature checks on incoming webhooks (webhooks.constructEvent) are done
 // locally with the endpoint's signing secret and need no key permission.
 
@@ -111,6 +116,13 @@ export const STRIPE_PERMISSIONS: readonly StripePermission[] = [
     permission: "Meter Events",
     access: "Write",
     why: "Report a counted action to the app's Stripe meter, with metered usage on (lib/pricing/stripe-meter.ts, #379).",
+  },
+  {
+    resource: "refunds",
+    call: "create",
+    permission: "Refunds",
+    access: "Write",
+    why: "Pay a cancelled booking back in full on the owner's connected account (lib/booking/stripe-calls.ts, #371).",
   },
 ];
 

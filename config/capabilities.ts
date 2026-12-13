@@ -19,17 +19,17 @@
 //     exists. Do NOT conflate this with subscription_billing: the owner→factory
 //     Stripe subscription is KERNEL (config/kernel.ts, always on) — the WP1
 //     failed-payment grace window belongs to it, not to this flag.
-//   • booking  OFF — BUILT in the template except its refund call (app-business-core #371,
-//     docs/booking.md): services, weekly availability, holds paid through client payments,
-//     requests, cancellations, classes, the calendar feed. Marked not built below until its
-//     refund call and that call's permission row are installed by their own locked step.
+//   • booking  OFF — BUILT (lib/booking/, app-business-core #371, docs/booking.md) and off
+//     in the template: services, weekly availability, holds paid through client payments,
+//     requests, cancellations with refunds, classes, the calendar feed. An app's brief or
+//     archetype switches it on; a paid service also needs client payments on.
 //   • comms    OFF — BUILT (app-business-core #402; wiki/specs/comms-capability-spec.md
 //     in app-business-core): owner↔client conversations reached by clients through a
 //     private link, and the one notice policy. See docs/comms.md.
 //
-// booking is NOT YET MARKED BUILT — see `builtCapabilities` below, which
-// is the machine-readable form of the "not built" notes above and is what stops
-// the control centre offering a switch that leads nowhere.
+// Every capability above is built — see `builtCapabilities` below, which is the
+// machine-readable form of the "built" notes above and is what stops the control
+// centre offering a switch that leads nowhere.
 //
 // A definition with no flag (core) is always enabled. A definition whose flag
 // is a KERNEL flag resolves through config/kernel.ts (always on).
@@ -78,9 +78,8 @@ export const enabledCapabilities: Record<CapabilityFlag, boolean> = {
 export const builtCapabilities: Record<CapabilityFlag, boolean> = {
   // Client-pay checkout, payment requests, payments-due board. Built (#401).
   payments: true,
-  // Booking (#371): built in lib/booking/ except its refund call, a placeholder until the
-  // locked step that lists it in lib/billing/permissions.ts flips this to true.
-  booking: false,
+  // Booking (#371): built in lib/booking/, its refund call listed in lib/billing/permissions.ts.
+  booking: true,
   // Conversations, clients' private links and the notice policy (#402). Built; off by default.
   comms: true,
 };
