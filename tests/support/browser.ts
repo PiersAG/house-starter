@@ -53,13 +53,32 @@ export async function ownAddress(page: Page, testInfo: TestInfo, label = ""): Pr
 }
 
 /**
- * Safari's engine reports a background page prefetch that dies as the page changes
- * (Next.js's `?_rsc=` fetch, at the moment of a sign-out) as an uncaught script error.
- * The user sees nothing, and a server error on that fetch is still caught by the
- * response check below. Seen once in 141 tests on one run (Dispatch AV, 2026-11-06).
+ * Safari's engine reports a background request that dies as the page changes as an
+ * uncaught script error ("Fetch API cannot load <address> due to access control checks."),
+ * even when the app's own code catches it. The user sees nothing, and a server error on
+ * that request is still caught by the response check below. Two shapes are let through:
+ *   - Next.js's router fetch (`?_rsc=`), which may die before the browser lists it as a
+ *     request at all. Seen once in 141 tests on one run (Dispatch AV, 2026-11-06).
+ *   - any other address whose request this page saw cancelled ("Load request cancelled"),
+ *     such as the time-zone save the dashboard starts on load, cut off by the next page
+ *     (house-starter PR #201, run 49042212137, 2026-12-12: POST /dashboard).
+ * Every other script error, and an access-control error for an address that was not
+ * cancelled, still fails the test.
  */
-export function isDroppedPrefetch(message: string): boolean {
-  return /\?_rsc=[\w-]+ due to access control checks\.$/.test(message);
+export function isDroppedFetch(message: string, cancelled: ReadonlySet<string> = new Set()): boolean {
+  if (/\?_rsc=[\w-]+ due to access control checks\.$/.test(message)) return true;
+  const m = /^(?:Fetch API cannot load )?(?:https?:)?(\/\/?[^\s]+) due to access control checks\.$/.exec(message);
+  if (!m) return false;
+  const address = m[1].replace(/^\/+/, "");
+  for (const url of cancelled) {
+    if (url.replace(/^https?:\/\//, "") === address) return true;
+  }
+  return false;
+}
+
+/** A failed request's reason is a cancellation (the page moved on), not a refusal. */
+export function isCancelled(errorText: string | undefined): boolean {
+  return /cancel/i.test(errorText ?? "");
 }
 
 /**
@@ -69,18 +88,26 @@ export function isDroppedPrefetch(message: string): boolean {
  */
 export function watchForFailures(page: Page) {
   const failures: string[] = [];
+  const scriptErrors: string[] = [];
+  const cancelled = new Set<string>();
   page.on("response", (res) => {
     if (res.status() >= 500 && res.url().startsWith(new URL(page.url() || "http://localhost:3000").origin)) {
       failures.push(`${res.status()} from ${res.request().method()} ${new URL(res.url()).pathname}`);
     }
   });
-  page.on("pageerror", (err) => {
-    if (!isDroppedPrefetch(err.message)) failures.push(`script error: ${err.message}`);
+  page.on("requestfailed", (req) => {
+    if (isCancelled(req.failure()?.errorText)) cancelled.add(req.url());
   });
+  // Judged at check(): Safari may report the error before it reports the cancelled request.
+  page.on("pageerror", (err) => scriptErrors.push(err.message));
   return {
     failures,
     check(context: string) {
-      expect(failures, `${context}: the app failed while handling it`).toEqual([]);
+      const seen = [
+        ...failures,
+        ...scriptErrors.filter((m) => !isDroppedFetch(m, cancelled)).map((m) => `script error: ${m}`),
+      ];
+      expect(seen, `${context}: the app failed while handling it`).toEqual([]);
     },
   };
 }
