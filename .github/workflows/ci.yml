@@ -95,6 +95,20 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # #1459 (app-business-core): keep Next.js's build cache (.next/cache) between
+      # runs, so `next build` reuses what has not changed instead of starting cold
+      # ("No build cache found"). Keyed on this job, the lock file and the source; a
+      # source change restores the newest cache for the same job and lock file and
+      # Next rebuilds only what changed. Speed only: a miss builds from nothing,
+      # exactly as before, and no check is skipped (nextjs.org/docs/app/guides/ci-build-caching).
+      - name: Keep the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.next/cache
+          key: nextjs-${{ runner.os }}-${{ github.job }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.mjs', '**/*.ts', '**/*.tsx', '**/*.css', '**/*.json', '!node_modules/**', '!.next/**') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ github.job }}-${{ hashFiles('package-lock.json') }}-
       # HARD.06 item 9: the build sandbox ran the tsx loader on its own container
       # Node with no Node-24 equivalent anywhere in CI. This is that equivalent —
       # if tsx's loader ever breaks on the pinned Node major, it breaks here.
@@ -798,6 +812,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # #1459 (app-business-core): keep Next.js's build cache (.next/cache) between
+      # runs, so `next build` reuses what has not changed instead of starting cold
+      # ("No build cache found"). Keyed on this job, the lock file and the source; a
+      # source change restores the newest cache for the same job and lock file and
+      # Next rebuilds only what changed. Speed only: a miss builds from nothing,
+      # exactly as before, and no check is skipped (nextjs.org/docs/app/guides/ci-build-caching).
+      - name: Keep the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.next/cache
+          key: nextjs-${{ runner.os }}-${{ github.job }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.mjs', '**/*.ts', '**/*.tsx', '**/*.css', '**/*.json', '!node_modules/**', '!.next/**') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ github.job }}-${{ hashFiles('package-lock.json') }}-
+
       - name: Build the app
         run: npm run build
 
@@ -865,6 +893,20 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # #1459 (app-business-core): keep Next.js's build cache (.next/cache) between
+      # runs, so `next build` reuses what has not changed instead of starting cold
+      # ("No build cache found"). Keyed on this job, the lock file and the source; a
+      # source change restores the newest cache for the same job and lock file and
+      # Next rebuilds only what changed. Speed only: a miss builds from nothing,
+      # exactly as before, and no check is skipped (nextjs.org/docs/app/guides/ci-build-caching).
+      - name: Keep the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.next/cache
+          key: nextjs-${{ runner.os }}-${{ github.job }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.mjs', '**/*.ts', '**/*.tsx', '**/*.css', '**/*.json', '!node_modules/**', '!.next/**') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ github.job }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Make a throwaway two-step sign-in key
         run: echo "MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
@@ -942,6 +984,20 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # #1459 (app-business-core): keep Next.js's build cache (.next/cache) between
+      # runs, so `next build` reuses what has not changed instead of starting cold
+      # ("No build cache found"). Keyed on this job, the lock file and the source; a
+      # source change restores the newest cache for the same job and lock file and
+      # Next rebuilds only what changed. Speed only: a miss builds from nothing,
+      # exactly as before, and no check is skipped (nextjs.org/docs/app/guides/ci-build-caching).
+      - name: Keep the Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.next/cache
+          key: nextjs-${{ runner.os }}-${{ github.job }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('**/*.js', '**/*.jsx', '**/*.mjs', '**/*.ts', '**/*.tsx', '**/*.css', '**/*.json', '!node_modules/**', '!.next/**') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ github.job }}-${{ hashFiles('package-lock.json') }}-
 
       - name: Install the browsers (Chromium, Firefox, WebKit)
         run: npx playwright install --with-deps chromium firefox webkit
