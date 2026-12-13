@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isDroppedPrefetch } from "../support/browser";
+import { isCancelled, isDroppedFetch } from "../support/browser";
 
 const ROOT = join(__dirname, "..", "..");
 const CI = readFileSync(join(ROOT, ".github", "workflows", "ci.yml"), "utf8");
@@ -88,9 +88,20 @@ describe("its legs", () => {
 });
 
 describe("the browser failure watch", () => {
-  it("lets through only a dropped prefetch, never another script error", () => {
-    expect(isDroppedPrefetch("/localhost:3001/dashboard?_rsc=Uj5fJzh3oSqZfPD_ due to access control checks.")).toBe(true);
-    expect(isDroppedPrefetch("/localhost:3001/api/account due to access control checks.")).toBe(false);
-    expect(isDroppedPrefetch("TypeError: undefined is not an object")).toBe(false);
+  it("lets through only a dropped background fetch, never another script error", () => {
+    expect(isDroppedFetch("/localhost:3001/dashboard?_rsc=Uj5fJzh3oSqZfPD_ due to access control checks.")).toBe(true);
+    expect(isDroppedFetch("/localhost:3001/api/account due to access control checks.")).toBe(false);
+    expect(isDroppedFetch("TypeError: undefined is not an object")).toBe(false);
+    // House-starter PR #201, run 49042212137: the dashboard's time-zone save (POST
+    // /dashboard) cut off by the next page. Let through only when that request was cancelled.
+    const stop = "/localhost:3001/dashboard due to access control checks.";
+    expect(isDroppedFetch(stop)).toBe(false);
+    expect(isDroppedFetch(stop, new Set(["http://localhost:3001/dashboard"]))).toBe(true);
+    expect(isDroppedFetch("Fetch API cannot load http://localhost:3001/dashboard due to access control checks.", new Set(["http://localhost:3001/dashboard"]))).toBe(true);
+    expect(isDroppedFetch(stop, new Set(["http://localhost:3001/dashboard/settings"]))).toBe(false);
+    expect(isDroppedFetch("/localhost:3001/api/account due to access control checks.", new Set(["http://localhost:3001/dashboard"]))).toBe(false);
+    expect(isDroppedFetch("TypeError: undefined is not an object", new Set(["http://localhost:3001/dashboard"]))).toBe(false);
+    expect(isCancelled("Load request cancelled")).toBe(true);
+    expect(isCancelled(undefined)).toBe(false);
   });
 });
