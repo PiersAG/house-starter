@@ -56,6 +56,15 @@ import {
 } from "@/lib/revoked-sessions";
 import { checkSessionRecord, onSessionStart } from "@/lib/session/hooks";
 import { sessionMaxAge } from "@/lib/session/lifetime";
+import {
+  FACTORY_PASS_PUBLIC_KEY,
+  checkOwnerPass,
+  ownerEmail,
+  ownerPassOn,
+  requestHost,
+  spendOwnerPass,
+} from "@/lib/owner-pass";
+import { getRateLimiter } from "@/lib/rate-limit";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -161,6 +170,70 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           role: user.role,
           // Second-factor state (SEC.15) — see types/next-auth.d.ts.
           mfa,
+        };
+      },
+    }),
+    // OWNER PASS (app-business-core issue 1477; CEO approval 13-14 Dec 2026,
+    // issues 1484 and 1490): the factory owner's one-tap sign-in to a TEST
+    // VERSION, from the factory dashboard, where the owner is already signed in
+    // with a password and a two-step code. The seeded owner has no usable
+    // password (lib/owner-seed.ts) and a test version only logs its emails, so
+    // without this the owner could never sign in to a preview.
+    //
+    // ONLY ON A PREVIEW, ONLY THE OWNER, ONCE. The pass's rules are in
+    // lib/owner-pass.ts: signed by the dashboard's key (checked with its public
+    // half), for this app's OWNER_EMAIL and the address the request came to, at
+    // most five minutes old, and spent on first use in the shared store. In the
+    // live app this returns null before reading anything, so production's
+    // sign-in is exactly the password sign-in above. Every other rule is the
+    // password sign-in's: the throttle first, a closed account refused, the
+    // second factor (an owner who turned it on is asked for the code on the
+    // normal sign-in page), and the tenant resolved before the session exists.
+    Credentials({
+      id: "owner-pass",
+      name: "Owner pass",
+      credentials: { pass: {} },
+      async authorize(credentials, request) {
+        if (!ownerPassOn(process.env)) return null;
+        const rate = await guardAuthAttempt(AUTH_RATE_LIMITS.login);
+        if (!rate.allowed) throw new AuthRateLimitError(rate.retryAfterSeconds);
+
+        const pass = await checkOwnerPass(
+          FACTORY_PASS_PUBLIC_KEY,
+          (credentials as { pass?: unknown } | undefined)?.pass,
+          { email: ownerEmail(process.env), host: requestHost(request?.headers?.get("host")) },
+        );
+        if (!pass) return null;
+        // Spent before anything else is read, so a refused or failed sign-in
+        // still uses the pass up. A store failure throws: no second use.
+        if (!(await spendOwnerPass(getRateLimiter(), pass))) return null;
+
+        const user = await getUserByEmail(catalogDb, (process.env.OWNER_EMAIL ?? "").trim());
+        if (!user || isDeactivated(user)) return null;
+
+        const factor = await resolveSignInFactor(catalogDb, {
+          userId: user.id,
+          code: "",
+          getKey: () => loadSecretBoxKey(),
+        });
+        if (factor.status === "code_required") throw new MfaSignInError("mfa_code_required");
+        if (factor.status !== "not_required" && factor.status !== "enroll_required") return null;
+
+        const tenantId =
+          getTenancyMode() === "shared"
+            ? SHARED_TENANT_ID
+            : await ensureTenantForUser(user.id, { label: user.email });
+
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name ?? undefined,
+          // Stay signed in on this device for the app's normal "remember me"
+          // length (config/sessions.ts), as the ticket asks.
+          rememberMe: true,
+          tenantId,
+          role: user.role,
+          mfa: factor.status === "enroll_required" ? "enroll_required" : "none",
         };
       },
     }),
