@@ -79,7 +79,7 @@ export interface CheckedPass {
   exp: number;
 }
 
-function fromB64url(s: string): Uint8Array {
+function fromB64url(s: string): Uint8Array<ArrayBuffer> {
   if (!/^[A-Za-z0-9_-]*$/.test(s)) throw new Error("not base64url");
   return new Uint8Array(Buffer.from(s, "base64url"));
 }
