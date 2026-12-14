@@ -5,6 +5,8 @@ import { OfflineNotice } from "@/components/OfflineNotice";
 import { ErrorReporter } from "@/components/ErrorReporter";
 import { errorTrackingConfig } from "@/config/error-tracking";
 import { errorTrackingTarget } from "@/lib/observability/sentry-dsn";
+import { tapToolOn } from "@/lib/tap-tool";
+import { TapToolLoader } from "@/components/tap-tool/TapToolLoader";
 import { themeFontClassName } from "./fonts";
 import "./globals.css";
 
@@ -39,6 +41,9 @@ export default async function RootLayout({
           <ErrorReporter maxReportsPerPage={errorTrackingConfig.browserMaxReportsPerPage} />
         ) : null}
         {children}
+        {/* Tap to change (app-business-core issue 418): on a preview deployment only,
+            read at request time, never in a live app (lib/tap-tool.ts). */}
+        {tapToolOn(process.env) ? <TapToolLoader /> : null}
         <footer className="border-t border-border py-6 text-center text-sm text-text-secondary">
           <a href="/contact" className="underline underline-offset-4">Contact</a>
         </footer>
