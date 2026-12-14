@@ -142,3 +142,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Tap to change (app-business-core issue 418, preview deployments only): the parts
+   chosen with the tap tool are outlined in the theme's focus colour. */
+[data-tap-picked] {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+html[data-tap-tool-on] body {
+  cursor: crosshair;
+}
