@@ -193,6 +193,15 @@ export default defineConfig({
           branches: 100,
           functions: 100,
         },
+        // The owner's one-tap sign-in to a test version (app-business-core
+        // issue 1477). An uncovered branch is a pass accepted for another owner,
+        // another address, too long a life, or twice.
+        "**/lib/owner-pass.ts": {
+          lines: 100,
+          statements: 100,
+          branches: 100,
+          functions: 100,
+        },
         // The one gate in front of every /api/auth/mfa/* route: session, then
         // rate limit (per client AND per account), then input. An uncovered
         // branch is a route that can be reached without one of the three.
