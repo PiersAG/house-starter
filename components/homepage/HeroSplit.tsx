@@ -1,4 +1,5 @@
-import type { HomepageHeroSplit } from "./types";
+import { HeroScreenshot } from "./HeroScreenshot";
+import type { HomepageHeroSplit, HomepageScreenshot } from "./types";
 
 /**
  * Marketing block — richer hero (card 2.3.7).
@@ -21,9 +22,9 @@ import type { HomepageHeroSplit } from "./types";
  *     Tailwind scans comments as well as code, so naming a palette class here
  *     would emit a dead hardcoded-colour rule into every app's stylesheet.)
  *   - The source's two-column copy+image grid is reduced to a single centred
- *     column. Generated apps have no per-app image pipeline, and HyperUI's
- *     layout hangs on an <img> with an Unsplash src — shipping that would put a
- *     remote third-party image on every app's landing page.
+ *     column with the picture of the real app under it (HeroScreenshot). The
+ *     source's <img> is a remote Unsplash picture; ours is the app itself,
+ *     photographed by the build and served from the app.
  *   - Added eyebrow, secondary CTA and trust line, all optional and all fed
  *     from JSON, because those are the parts a small-business landing page
  *     actually varies.
@@ -32,44 +33,53 @@ import type { HomepageHeroSplit } from "./types";
  *
  * The heading is the page's single <h1> — same contract as Hero.
  */
-export function HeroSplit({ hero }: { hero: HomepageHeroSplit }) {
+export function HeroSplit({
+  hero,
+  screenshot,
+}: {
+  hero: HomepageHeroSplit;
+  screenshot?: HomepageScreenshot;
+}) {
   return (
-    <section className="part-hero mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-24">
-      {hero.eyebrow ? (
-        <p className="text-sm font-medium uppercase tracking-wide text-text-secondary">
-          {hero.eyebrow}
+    <section className="part-hero mx-auto max-w-5xl px-4 py-16 text-center sm:px-6 sm:py-24">
+      <div className="mx-auto max-w-3xl">
+        {hero.eyebrow ? (
+          <p className="text-sm font-medium uppercase tracking-wide text-text-secondary">
+            {hero.eyebrow}
+          </p>
+        ) : null}
+
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl">
+          {hero.heading}
+        </h1>
+
+        <p className="mx-auto mt-4 max-w-2xl text-lg text-text-secondary">
+          {hero.subheading}
         </p>
-      ) : null}
 
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl">
-        {hero.heading}
-      </h1>
-
-      <p className="mx-auto mt-4 max-w-2xl text-lg text-text-secondary">
-        {hero.subheading}
-      </p>
-
-      <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-        <a
-          href={hero.cta.href}
-          className="inline-flex min-h-11 w-full items-center justify-center rounded bg-primary px-6 py-2 font-medium text-primary-foreground sm:w-auto"
-        >
-          {hero.cta.label}
-        </a>
-
-        {hero.secondaryCta ? (
+        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <a
-            href={hero.secondaryCta.href}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded border border-border bg-surface px-6 py-2 font-medium text-text-primary sm:w-auto"
+            href={hero.cta.href}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded bg-primary px-6 py-2 font-medium text-primary-foreground sm:w-auto"
           >
-            {hero.secondaryCta.label}
+            {hero.cta.label}
           </a>
+
+          {hero.secondaryCta ? (
+            <a
+              href={hero.secondaryCta.href}
+              className="inline-flex min-h-11 w-full items-center justify-center rounded border border-border bg-surface px-6 py-2 font-medium text-text-primary sm:w-auto"
+            >
+              {hero.secondaryCta.label}
+            </a>
+          ) : null}
+        </div>
+
+        {hero.trustLine ? (
+          <p className="mt-4 text-sm text-text-secondary">{hero.trustLine}</p>
         ) : null}
       </div>
-
-      {hero.trustLine ? (
-        <p className="mt-4 text-sm text-text-secondary">{hero.trustLine}</p>
-      ) : null}
+      <HeroScreenshot screenshot={screenshot} />
     </section>
   );
 }

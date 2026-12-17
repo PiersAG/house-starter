@@ -12,7 +12,7 @@ interface EmptyStateProps {
 export function EmptyState({ title, description, action, level = 3 }: EmptyStateProps) {
   const Heading = `h${level}` as const;
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border p-6 text-center sm:p-12">
+    <div data-empty-state="" className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border p-6 text-center sm:p-12">
       <Heading className="text-lg font-medium text-text-primary">{title}</Heading>
       <p className="mt-2 text-sm text-text-secondary">{description}</p>
       {action && <div className="mt-6">{action}</div>}

@@ -17,7 +17,7 @@
  * Kept byte-identical between house-starter and every generated app.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import postcss from "postcss";
@@ -27,6 +27,13 @@ import type { Config } from "tailwindcss";
 import config from "../../tailwind.config";
 import { validateHomepage } from "../../components/homepage/validate";
 import { HOMEPAGE_SECTION_TYPES } from "../../components/homepage/types";
+import {
+  HOMEPAGE_ORDERS,
+  followsOrder,
+  ordersFollowed,
+} from "../../components/homepage/orders";
+import { Hero } from "../../components/homepage/Hero";
+import { Sections } from "../../components/homepage/Sections";
 import { HeroSplit } from "../../components/homepage/HeroSplit";
 import { Testimonials } from "../../components/homepage/Testimonials";
 import { Pricing } from "../../components/homepage/Pricing";
@@ -72,6 +79,16 @@ describe("content/homepage.json as shipped", () => {
     }
   });
 
+  it("has the hero picture's files when it names them", () => {
+    for (const size of ["wide", "phone"] as const) {
+      const src = shipped.screenshot?.[size].src;
+      if (src)
+        expect(statSync(resolve(ROOT, `public${src}`)).size).toBeGreaterThan(
+          5_000,
+        );
+    }
+  });
+
   it("is not the template placeholder", () => {
     // The failure this card was raised on: an app shipping a landing page that
     // still says "replace this".
@@ -105,7 +122,9 @@ describe("validateHomepage rejects", () => {
   it("a section with no content", () => {
     const result = validateHomepage(withSections([{ type: "faq" }]));
     expect(result.ok).toBe(false);
-    expect(result.errors.join("\n")).toMatch(/sections\[0\]\.content is required/);
+    expect(result.errors.join("\n")).toMatch(
+      /sections\[0\]\.content is required/,
+    );
   });
 
   it("an empty sections array (renders a blank page while looking deliberate)", () => {
@@ -177,6 +196,153 @@ describe("validateHomepage rejects", () => {
   });
 });
 
+// ── Vetted section orders (app-business-core #1564) ─────────────────────────
+
+const BLOCKS: Record<string, unknown> = {
+  hero: LEGACY.hero,
+  heroSplit: LEGACY.hero,
+  features: LEGACY.features,
+  testimonials: {
+    heading: "Praise",
+    items: [{ quote: "Good", name: "A Person" }],
+  },
+  pricing: {
+    heading: "Pricing",
+    plans: [
+      {
+        name: "Pro",
+        price: "£29",
+        features: ["A"],
+        cta: { label: "Go", href: "/signup" },
+      },
+    ],
+  },
+  faq: { heading: "FAQ", items: [{ question: "Why?", answer: "Because." }] },
+  cta: LEGACY.cta,
+  footer: LEGACY.footer,
+};
+const page = (types: readonly string[], order?: string) => ({
+  ...withSections(types.map((type) => ({ type, content: BLOCKS[type] }))),
+  ...(order ? { order } : {}),
+});
+
+describe("only vetted section orders", () => {
+  it.each(Object.entries(HOMEPAGE_ORDERS))(
+    "accepts the order %s",
+    (id, types) => {
+      expect(validateHomepage(page(types, id))).toEqual({
+        ok: true,
+        errors: [],
+      });
+      expect(ordersFollowed(types)).toContain(id);
+    },
+  );
+
+  it("accepts an order whose owner-supplied sections are not written yet", () => {
+    expect(
+      validateHomepage(
+        page(["hero", "pricing", "features", "cta", "footer"], "price-led"),
+      ).ok,
+    ).toBe(true);
+    expect(
+      validateHomepage(
+        page(["heroSplit", "features", "cta", "footer"], "trust"),
+      ).ok,
+    ).toBe(true);
+  });
+
+  it.each([
+    ["the footer first", ["footer", "hero", "features", "cta"]],
+    ["features left out", ["hero", "cta", "footer"]],
+    ["a section twice", ["hero", "features", "features", "cta", "footer"]],
+    ["both heroes", ["hero", "heroSplit", "features", "cta", "footer"]],
+    [
+      "pricing after the closing call",
+      ["hero", "features", "cta", "pricing", "footer"],
+    ],
+  ])("refuses %s", (_name, types) => {
+    const result = validateHomepage(page(types));
+    expect(result.ok).toBe(false);
+    expect(result.errors.join("\n")).toMatch(/order that is not vetted/);
+  });
+
+  it("refuses sections that do not follow the order the page names", () => {
+    const result = validateHomepage(
+      page(["hero", "features", "pricing", "cta", "footer"], "price-led"),
+    );
+    expect(result.errors.join("\n")).toMatch(
+      /do not follow the order "price-led"/,
+    );
+    expect(
+      followsOrder(
+        ["hero", "features", "pricing", "cta", "footer"],
+        "conversion",
+      ),
+    ).toBe(true);
+  });
+
+  it.each(["carousel-first", "toString", 7])(
+    "refuses the unknown order %s",
+    (order) => {
+      const result = validateHomepage({
+        ...page(HOMEPAGE_ORDERS.classic),
+        order,
+      });
+      expect(result.errors.join("\n")).toMatch(/is not a vetted order/);
+    },
+  );
+});
+
+// ── The hero's picture of the real app (app-business-core #1564) ────────────
+
+const SCREENSHOT = {
+  alt: "The list of dogs",
+  wide: { src: "/homepage/app-wide.jpg", width: 1920, height: 1200 },
+  phone: { src: "/homepage/app-phone.jpg", width: 780, height: 1170 },
+};
+
+describe("the hero's picture", () => {
+  it.each(["hero", "heroSplit"] as const)(
+    "shows in %s, with its own phone picture and its size",
+    (type) => {
+      const html = renderToStaticMarkup(
+        Sections({
+          sections: [{ type, content: LEGACY.hero }],
+          screenshot: SCREENSHOT,
+        }),
+      );
+      expect(html).toContain('src="/homepage/app-wide.jpg"');
+      expect(html).toContain('alt="The list of dogs"');
+      expect(html).toContain('width="1920"');
+      expect(html).toMatch(/<source[^>]*app-phone\.jpg/);
+    },
+  );
+
+  it("is left out when there is none", () => {
+    expect(renderToStaticMarkup(Hero({ hero: LEGACY.hero }))).not.toContain(
+      "<img",
+    );
+  });
+
+  it("validates, and refuses a remote picture, a missing description and a missing size", () => {
+    expect(validateHomepage({ ...LEGACY, screenshot: SCREENSHOT })).toEqual({
+      ok: true,
+      errors: [],
+    });
+    const bad = validateHomepage({
+      ...LEGACY,
+      screenshot: {
+        alt: " ",
+        wide: { ...SCREENSHOT.wide, src: "https://example.com/a.jpg" },
+        phone: { src: "/homepage/app-phone.jpg", width: 0, height: 1170 },
+      },
+    }).errors.join("\n");
+    expect(bad).toMatch(/screenshot\.alt/);
+    expect(bad).toMatch(/screenshot\.wide\.src/);
+    expect(bad).toMatch(/screenshot\.phone\.width/);
+  });
+});
+
 // ── Tokens, not palette literals ────────────────────────────────────────────
 
 const BLOCK_FILES = readdirSync(resolve(ROOT, "components/homepage")).filter(
@@ -192,8 +358,13 @@ describe("marketing blocks render through design tokens", () => {
     // Measured, not assumed — the first draft of these headers named the
     // literals they had replaced, and .text-gray-900, .text-gray-700 and
     // .text-indigo-700 duly appeared in K9Coach's served CSS.
-    const code = readFileSync(resolve(ROOT, "components/homepage", file), "utf8");
-    expect(code, `${file} contains a hex colour`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    const code = readFileSync(
+      resolve(ROOT, "components/homepage", file),
+      "utf8",
+    );
+    expect(code, `${file} contains a hex colour`).not.toMatch(
+      /#[0-9a-fA-F]{3,8}\b/,
+    );
     expect(
       code,
       `${file} contains a Tailwind palette literal (use a token)`,
@@ -255,17 +426,22 @@ describe("token-driven colour resolves for every new block", () => {
       }),
     ),
     FAQ: renderToStaticMarkup(
-      FAQ({ faq: { heading: "FAQ", items: [{ question: "Q?", answer: "A." }] } }),
+      FAQ({
+        faq: { heading: "FAQ", items: [{ question: "Q?", answer: "A." }] },
+      }),
     ),
   };
 
-  it.each(Object.keys(rendered))("%s emits CSS wired to a CSS variable", async (name) => {
-    const css = await buildCss(rendered[name]);
-    // The paired contract from design-tokens.test.ts: every colour utility the
-    // block uses must resolve through hsl(var(--token)), never a literal.
-    expect(css).toMatch(/hsl\(var\(--[a-z-]+\)/);
-    expect(css).toContain("--text-primary");
-  });
+  it.each(Object.keys(rendered))(
+    "%s emits CSS wired to a CSS variable",
+    async (name) => {
+      const css = await buildCss(rendered[name]);
+      // The paired contract from design-tokens.test.ts: every colour utility the
+      // block uses must resolve through hsl(var(--token)), never a literal.
+      expect(css).toMatch(/hsl\(var\(--[a-z-]+\)/);
+      expect(css).toContain("--text-primary");
+    },
+  );
 
   it("the featured pricing plan is highlighted in the APP's primary, not HyperUI's indigo", async () => {
     const css = await buildCss(rendered.Pricing);

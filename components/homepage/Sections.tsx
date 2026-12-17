@@ -6,7 +6,7 @@ import { Pricing } from "./Pricing";
 import { FAQ } from "./FAQ";
 import { CTA } from "./CTA";
 import { FooterSection } from "./FooterSection";
-import type { HomepageSection } from "./types";
+import type { HomepageScreenshot, HomepageSection } from "./types";
 
 /**
  * Composition renderer (card 2.3.7) — turns the `sections` array from
@@ -18,12 +18,18 @@ import type { HomepageSection } from "./types";
  * it. That is the "an unknown block cannot ship" guarantee at the type level;
  * validate.ts enforces the same thing for the JSON at runtime.
  */
-export function renderSection(section: HomepageSection, key: number) {
+export function renderSection(
+  section: HomepageSection,
+  key: number,
+  screenshot?: HomepageScreenshot,
+) {
   switch (section.type) {
     case "hero":
-      return <Hero key={key} hero={section.content} />;
+      return <Hero key={key} hero={section.content} screenshot={screenshot} />;
     case "heroSplit":
-      return <HeroSplit key={key} hero={section.content} />;
+      return (
+        <HeroSplit key={key} hero={section.content} screenshot={screenshot} />
+      );
     case "features":
       return <Features key={key} features={section.content} />;
     case "testimonials":
@@ -46,6 +52,14 @@ export function renderSection(section: HomepageSection, key: number) {
   }
 }
 
-export function Sections({ sections }: { sections: HomepageSection[] }) {
-  return <>{sections.map((section, i) => renderSection(section, i))}</>;
+export function Sections({
+  sections,
+  screenshot,
+}: {
+  sections: HomepageSection[];
+  screenshot?: HomepageScreenshot;
+}) {
+  return (
+    <>{sections.map((section, i) => renderSection(section, i, screenshot))}</>
+  );
 }
