@@ -11,7 +11,7 @@
 // With no factory address for this tab, the words are copied instead.
 
 import { useEffect, useState } from "react";
-import { MousePointerClick, X } from "lucide-react";
+import { CloseIcon, PointerIcon } from "@/components/icons";
 import {
   INSTRUCTION_MAX,
   RETURN_STORE,
@@ -140,7 +140,7 @@ export default function TapTool() {
           onClick={() => setOpen(true)}
           className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground shadow-lg hover:bg-primary/90 ${FOCUS}`}
         >
-          <MousePointerClick aria-hidden="true" className="h-4 w-4" />
+          <PointerIcon aria-hidden="true" className="h-4 w-4" />
           Tap to change
         </button>
       </div>
@@ -163,7 +163,7 @@ export default function TapTool() {
           aria-label="Close the tap tool"
           className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-text-secondary hover:bg-muted ${FOCUS}`}
         >
-          <X aria-hidden="true" className="h-4 w-4" />
+          <CloseIcon aria-hidden="true" className="h-4 w-4" />
         </button>
       </div>
       <p className="text-text-secondary">

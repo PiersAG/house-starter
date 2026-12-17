@@ -1,3 +1,4 @@
+import { ChevronDownIcon } from "@/components/icons";
 import type { HomepageFaq } from "./types";
 
 /**
@@ -50,21 +51,7 @@ export function FAQ({ faq }: { faq: HomepageFaq }) {
               <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-1.5 text-text-primary">
                 <h3 className="text-lg font-medium">{item.question}</h3>
 
-                <svg
-                  aria-hidden="true"
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="size-5 shrink-0 transition-transform duration-300 group-open:-rotate-180"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 9l-7 7-7-7"
-                  />
-                </svg>
+                <ChevronDownIcon className="size-5 shrink-0 transition-transform duration-300 group-open:-rotate-180" />
               </summary>
 
               <p className="pt-4 text-text-secondary">{item.answer}</p>

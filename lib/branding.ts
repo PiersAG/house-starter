@@ -5,7 +5,7 @@
 // scope) WHERE THE OWNER HAS SET ONE, falling back to a neutral placeholder.
 // It is deliberately NOT a hardcoded template brand ("House Starter"): the
 // template ships neutral, and each app's real name is owner configuration, not
-// a code string.
+// a code string. Until the owner sets one, the name the app was built with is used.
 //
 // Resolution is resilient by design — this runs in the root layout's
 // generateMetadata, on every request including anonymous/error paths, so it
@@ -23,14 +23,15 @@
 
 import "server-only";
 
+import { brand } from "@/lib/brand";
 import { catalogDb } from "@/lib/catalog";
 import { resolveSetting } from "@/lib/settings/resolver";
 
 /**
- * Neutral fallback used when no app name is configured. Deliberately generic —
- * not the template brand and not any specific app's name.
+ * Used when the owner has set no name: the name the factory built the app with
+ * (generated lib/brand.ts), which is the neutral "App" in the template itself.
  */
-export const APP_NAME_FALLBACK = "App";
+export const APP_NAME_FALLBACK = brand.name;
 
 /**
  * The effective app display name: the operator-set `core.app_name` if present

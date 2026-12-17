@@ -30,3 +30,6 @@ accepted it.
   issue 522): an intended change to the account picture at every width; the
   guardrail now runs in the app's default time zone so the picker reads the same
   every run.
+- 2026-12-17 — every page carries the app's name at the top, its wordmark
+  (app-business-core issue 1563, LNF.11), and the icons are the template's own
+  set. An intended change to every picture: the same layout below one new bar.

@@ -75,7 +75,7 @@ describe("seeded set — presence and ownership", () => {
         const ok =
           spec.startsWith("@radix-ui/") ||
           spec.startsWith("@/") ||
-          ["react", "class-variance-authority", "lucide-react", "clsx", "tailwind-merge"].includes(spec);
+          ["react", "class-variance-authority", "clsx", "tailwind-merge"].includes(spec);
         expect(ok, `${name}.tsx imports unexpected package ${spec}`).toBe(true);
       }
     }
