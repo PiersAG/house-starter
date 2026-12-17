@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Link from "next/link";
 import { getAppName } from "@/lib/branding";
+import { faviconUrl } from "@/lib/brand-mark";
+import { Wordmark } from "@/components/Wordmark";
 import { LookPage } from "@/components/LookPage";
 import { OfflineNotice } from "@/components/OfflineNotice";
 import { ErrorReporter } from "@/components/ErrorReporter";
@@ -15,7 +18,9 @@ import "./globals.css";
 // fallback otherwise — never a hardcoded template brand. See lib/branding.ts.
 export async function generateMetadata(): Promise<Metadata> {
   const appName = await getAppName();
-  return { title: appName };
+  // The browser-tab picture is made from the name too, inside the page itself, so there is
+  // no file to keep in step and no public route (docs/wordmark.md).
+  return { title: appName, icons: { icon: { url: faviconUrl(appName), type: "image/svg+xml" } } };
 }
 
 export default async function RootLayout({
@@ -29,6 +34,7 @@ export default async function RootLayout({
   // statically prerendered, no nonce is attached, and the CSP set in
   // middleware.ts blocks every script.
   await headers();
+  const appName = await getAppName();
 
   return (
     // themeFontClassName sets the theme's font variables on <html>, so every
@@ -44,6 +50,12 @@ export default async function RootLayout({
         {errorTrackingTarget() ? (
           <ErrorReporter maxReportsPerPage={errorTrackingConfig.browserMaxReportsPerPage} />
         ) : null}
+        {/* The app's name, once for every page (app-business-core issue 1563). */}
+        <header className="border-b border-border px-4 sm:px-6">
+          <Link href="/" prefetch={false} className="inline-flex min-h-11 max-w-full items-center py-2">
+            <Wordmark name={appName} />
+          </Link>
+        </header>
         {children}
         {/* Tap to change (app-business-core issue 418): on a preview deployment only,
             read at request time, never in a live app (lib/tap-tool.ts). */}

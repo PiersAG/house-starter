@@ -57,7 +57,7 @@ import {
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { ChevronDown, ChevronUp, ChevronsUpDown, Columns3 } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, ColumnsIcon, SortIcon } from "@/components/icons";
 
 import {
   Table,
@@ -243,7 +243,7 @@ export function DataTable<TData, TValue>({
                 "hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
               )}
             >
-              <Columns3 aria-hidden className="h-4 w-4" />
+              <ColumnsIcon aria-hidden className="h-4 w-4" />
               Columns
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-56">
@@ -324,7 +324,7 @@ export function DataTable<TData, TValue>({
                           )}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
-                          <SortIcon direction={header.column.getIsSorted()} />
+                          <DirectionIcon direction={header.column.getIsSorted()} />
                         </button>
                       ) : (
                         flexRender(header.column.columnDef.header, header.getContext())
@@ -376,7 +376,7 @@ export function DataTable<TData, TValue>({
 
 /** Sort affordance. `aria-hidden` — `aria-sort` on the `<th>` already says it,
  *  and saying it twice is noise in a screen reader. */
-function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
-  const Icon = direction === "asc" ? ChevronUp : direction === "desc" ? ChevronDown : ChevronsUpDown;
+function DirectionIcon({ direction }: { direction: false | "asc" | "desc" }) {
+  const Icon = direction === "asc" ? ChevronUpIcon : direction === "desc" ? ChevronDownIcon : SortIcon;
   return <Icon aria-hidden className="h-3.5 w-3.5 shrink-0 opacity-60" />;
 }

@@ -1,3 +1,4 @@
+import { CheckIcon } from "@/components/icons";
 import type { HomepagePricing } from "./types";
 
 /**
@@ -89,21 +90,7 @@ export function Pricing({ pricing }: { pricing: HomepagePricing }) {
             <ul className="mt-6 list-none space-y-2 p-0">
               {plan.features.map((feature, featureIndex) => (
                 <li key={featureIndex} className="flex items-start gap-2">
-                  <svg
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    strokeWidth={1.5}
-                    stroke="currentColor"
-                    className="mt-0.5 size-5 shrink-0 text-primary"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M4.5 12.75l6 6 9-13.5"
-                    />
-                  </svg>
+                  <CheckIcon className="mt-0.5 size-5 shrink-0 text-primary" />
                   <span className="text-text-secondary">{feature}</span>
                 </li>
               ))}

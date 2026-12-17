@@ -10,6 +10,8 @@ docs/typography.md.
 Shadows, spacing, corners, motion and heading sizes follow the app's settings
 through the normal classes; never edit the personality:start block in
 app/globals.css. See docs/personality.md.
+The app's name is <Wordmark>, already in the root layout, and every icon comes from
+@/components/icons. Never edit lib/brand.ts or components/icons.tsx. See docs/wordmark.md.
 Tabular data goes in components/ui/data-table.tsx — read docs/data-tables.md.
 Never hand-roll a <table>: it is the one thing that cannot reflow, and a wide
 one pushes the whole page sideways rather than just itself.
@@ -30,8 +32,9 @@ no gradients; type and spacing only from the scales (no text-[17px], p-[13px]);
 corners only rounded-lg / rounded-md / rounded-sm (the theme's radius) or
 rounded-full for pills and avatars; shadows at most shadow-lg, on floating
 layers only, no glows or blurred blobs; no animate-bounce/ping and transitions
-150-300 ms; fonts only through the theme; no inline visual styles; icons from
-lucide-react, never emoji; no stock marketing phrases ("unlock the power of",
+150-300 ms; fonts only through the theme; no inline visual styles; icons only from
+@/components/icons (the app's one icon set; never another package or a drawn one),
+never emoji; the app's name only as <Wordmark> (docs/wordmark.md); no stock marketing phrases ("unlock the power of",
 "seamless", "supercharge" ...). Keep app/globals.css's prefers-reduced-motion
 block. One primary action per screen, a layout shaped by what this product's
 customer does most, and every state designed (empty, loading, error, focus,
