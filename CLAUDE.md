@@ -12,6 +12,9 @@ through the normal classes; never edit the personality:start block in
 app/globals.css. See docs/personality.md.
 The app's name is <Wordmark>, already in the root layout, and every icon comes from
 @/components/icons. Never edit lib/brand.ts or components/icons.tsx. See docs/wordmark.md.
+The homepage's section order is one of components/homepage/orders.ts and its hero picture
+is taken by the build from tests/homepage/scene.ts; the phase that builds the main screen
+writes that scene for this app. See docs/homepage.md.
 Tabular data goes in components/ui/data-table.tsx — read docs/data-tables.md.
 Never hand-roll a <table>: it is the one thing that cannot reflow, and a wide
 one pushes the whole page sideways rather than just itself.

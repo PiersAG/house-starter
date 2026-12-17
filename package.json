@@ -16,6 +16,7 @@
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test --project=chromium",
+    "homepage:shot": "HOMEPAGE_SHOT=write playwright test --project=chromium tests/e2e/homepage-shot.spec.ts",
     "test:load": "bash scripts/load/run.sh",
     "test:capabilities": "node scripts/test-capabilities.mjs",
     "test:isolation": "vitest run tests/unit/db.test.ts tests/unit/isolation-route-coverage.test.ts && playwright test --project=isolation",

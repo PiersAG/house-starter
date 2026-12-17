@@ -3,6 +3,12 @@ import {
   type HomepageContent,
   type HomepageSectionType,
 } from "./types";
+import {
+  HOMEPAGE_ORDERS,
+  isHomepageOrderId,
+  followsOrder,
+  ordersFollowed,
+} from "./orders";
 
 /**
  * Runtime validator for content/homepage.json (card 2.3.7).
@@ -72,7 +78,8 @@ const BLOCK_CHECKS: Record<
   (content: unknown, path: string, errors: string[]) => void
 > = {
   hero(content, path, errors) {
-    if (!isRecord(content)) return void errors.push(`${path} must be an object`);
+    if (!isRecord(content))
+      return void errors.push(`${path} must be an object`);
     if (!nonEmptyString(content.heading))
       errors.push(`${path}.heading must be a non-empty string`);
     if (typeof content.subheading !== "string")
@@ -81,7 +88,8 @@ const BLOCK_CHECKS: Record<
   },
 
   heroSplit(content, path, errors) {
-    if (!isRecord(content)) return void errors.push(`${path} must be an object`);
+    if (!isRecord(content))
+      return void errors.push(`${path} must be an object`);
     if (!nonEmptyString(content.heading))
       errors.push(`${path}.heading must be a non-empty string`);
     if (typeof content.subheading !== "string")
@@ -102,7 +110,8 @@ const BLOCK_CHECKS: Record<
   },
 
   testimonials(content, path, errors) {
-    if (!isRecord(content)) return void errors.push(`${path} must be an object`);
+    if (!isRecord(content))
+      return void errors.push(`${path} must be an object`);
     if (!nonEmptyString(content.heading))
       errors.push(`${path}.heading must be a non-empty string`);
     if (!Array.isArray(content.items))
@@ -121,7 +130,8 @@ const BLOCK_CHECKS: Record<
   },
 
   pricing(content, path, errors) {
-    if (!isRecord(content)) return void errors.push(`${path} must be an object`);
+    if (!isRecord(content))
+      return void errors.push(`${path} must be an object`);
     if (!nonEmptyString(content.heading))
       errors.push(`${path}.heading must be a non-empty string`);
     if (!Array.isArray(content.plans))
@@ -149,7 +159,8 @@ const BLOCK_CHECKS: Record<
   },
 
   faq(content, path, errors) {
-    if (!isRecord(content)) return void errors.push(`${path} must be an object`);
+    if (!isRecord(content))
+      return void errors.push(`${path} must be an object`);
     if (!nonEmptyString(content.heading))
       errors.push(`${path}.heading must be a non-empty string`);
     if (!Array.isArray(content.items))
@@ -165,7 +176,8 @@ const BLOCK_CHECKS: Record<
   },
 
   cta(content, path, errors) {
-    if (!isRecord(content)) return void errors.push(`${path} must be an object`);
+    if (!isRecord(content))
+      return void errors.push(`${path} must be an object`);
     if (!nonEmptyString(content.heading))
       errors.push(`${path}.heading must be a non-empty string`);
     if (typeof content.subheading !== "string")
@@ -174,11 +186,63 @@ const BLOCK_CHECKS: Record<
   },
 
   footer(content, path, errors) {
-    if (!isRecord(content)) return void errors.push(`${path} must be an object`);
+    if (!isRecord(content))
+      return void errors.push(`${path} must be an object`);
     if (!nonEmptyString(content.tagline))
       errors.push(`${path}.tagline must be a non-empty string`);
   },
 };
+
+/** A picture the page may show: a file of its own under /homepage/, with its size. */
+function checkPicture(value: unknown, path: string, errors: string[]): void {
+  if (!isRecord(value)) return void errors.push(`${path} must be an object`);
+  if (
+    typeof value.src !== "string" ||
+    !/^\/homepage\/[a-z0-9-]+\.(jpg|png|webp)$/.test(value.src)
+  )
+    errors.push(
+      `${path}.src must be a picture in public/homepage/, like "/homepage/app-wide.jpg"`,
+    );
+  for (const key of ["width", "height"] as const) {
+    const size = value[key];
+    if (typeof size !== "number" || !Number.isInteger(size) || size <= 0)
+      errors.push(`${path}.${key} must be a whole number of pixels`);
+  }
+}
+
+function checkScreenshot(value: unknown, errors: string[]): void {
+  if (!isRecord(value))
+    return void errors.push("screenshot must be an object when present");
+  if (!nonEmptyString(value.alt))
+    errors.push("screenshot.alt must be a non-empty string");
+  checkPicture(value.wide, "screenshot.wide", errors);
+  checkPicture(value.phone, "screenshot.phone", errors);
+}
+
+/** The order gate (app-business-core issue 1564): only a vetted order, never a made-up one. */
+function checkOrder(order: unknown, sections: unknown, errors: string[]): void {
+  const known = Object.keys(HOMEPAGE_ORDERS).join(", ");
+  if (order !== undefined && !isHomepageOrderId(order)) {
+    errors.push(
+      `order ${JSON.stringify(order)} is not a vetted order. Expected one of: ${known}`,
+    );
+    return;
+  }
+  const types = Array.isArray(sections)
+    ? sections.map((section) => (isRecord(section) ? String(section.type) : ""))
+    : ["hero", "features", "cta", "footer"]; // what app/page.tsx renders without sections
+  const ok =
+    order === undefined
+      ? ordersFollowed(types).length > 0
+      : followsOrder(types, order);
+  if (!ok) {
+    errors.push(
+      order === undefined
+        ? `sections are in an order that is not vetted (${types.join(", ")}). Use one of: ${known}`
+        : `sections (${types.join(", ")}) do not follow the order "${order}" (${HOMEPAGE_ORDERS[order].join(", ")})`,
+    );
+  }
+}
 
 /**
  * Validate a parsed content/homepage.json. Returns every problem found rather
@@ -208,7 +272,9 @@ export function validateHomepage(data: unknown): ValidationResult {
       errors.push("sections must be an array when present");
     } else if (data.sections.length === 0) {
       // An empty array would render a blank page while looking deliberate.
-      errors.push("sections must not be empty when present — omit the key instead");
+      errors.push(
+        "sections must not be empty when present — omit the key instead",
+      );
     } else {
       data.sections.forEach((section, i) => {
         const at = `sections[${i}]`;
@@ -241,6 +307,10 @@ export function validateHomepage(data: unknown): ValidationResult {
       });
     }
   }
+
+  // Only once every block is a known one: an unknown block is its own, clearer error.
+  if (errors.length === 0) checkOrder(data.order, data.sections, errors);
+  if (data.screenshot !== undefined) checkScreenshot(data.screenshot, errors);
 
   return { ok: errors.length === 0, errors };
 }

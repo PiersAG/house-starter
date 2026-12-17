@@ -15,6 +15,8 @@
  * are untouched: a homepage.json without `sections` renders exactly as before.
  */
 
+import type { HomepageOrderId } from "./orders";
+
 export interface HomepageCta {
   /** Button label, e.g. "Get started". */
   label: string;
@@ -140,6 +142,24 @@ export const HOMEPAGE_SECTION_TYPES = [
 
 export type HomepageSectionType = (typeof HOMEPAGE_SECTION_TYPES)[number];
 
+/** One picture file under public/, with its real size in pixels. */
+export interface HomepagePicture {
+  src: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * The hero's picture of the real app (app-business-core issue 1564), written by
+ * `npm run homepage:shot`. Never hand-made: a homepage shows the product itself.
+ */
+export interface HomepageScreenshot {
+  /** What the picture shows, for someone who cannot see it. */
+  alt: string;
+  wide: HomepagePicture;
+  phone: HomepagePicture;
+}
+
 export interface HomepageContent {
   /** Product name — used in metadata and the closing footer band. */
   product: string;
@@ -149,9 +169,17 @@ export interface HomepageContent {
   footer: HomepageFooter;
   /**
    * OPTIONAL composition. When present, app/page.tsx renders exactly these
-   * sections in exactly this order. When absent, it renders the original
+   * sections in exactly this order, which must be a vetted one (orders.ts). When absent, it renders the original
    * fixed order (hero → features → cta → footer), so every homepage.json
    * written before this card keeps rendering unchanged.
    */
   sections?: HomepageSection[];
+  /**
+   * OPTIONAL. Which vetted order (orders.ts) this page follows. With some optional
+   * sections left out a page can fit several orders; this says which one was
+   * chosen, so a section added later goes where that order puts it.
+   */
+  order?: HomepageOrderId;
+  /** OPTIONAL. The picture of the app in the hero. */
+  screenshot?: HomepageScreenshot;
 }

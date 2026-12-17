@@ -31,6 +31,7 @@
   "footer": {
     "tagline": "House Starter — the foundation every app is built on."
   },
+  "order": "conversion",
   "sections": [
     {
       "type": "heroSplit",
@@ -105,5 +106,18 @@
         "tagline": "House Starter — the foundation every app is built on."
       }
     }
-  ]
+  ],
+  "screenshot": {
+    "alt": "The signed-in dashboard of the template, showing the account's name",
+    "wide": {
+      "src": "/homepage/app-wide.jpg",
+      "width": 1920,
+      "height": 1200
+    },
+    "phone": {
+      "src": "/homepage/app-phone.jpg",
+      "width": 780,
+      "height": 1170
+    }
+  }
 }

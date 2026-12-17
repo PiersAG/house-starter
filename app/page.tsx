@@ -33,10 +33,10 @@ export default function Home() {
   return (
     <main>
       {content.sections ? (
-        <Sections sections={content.sections} />
+        <Sections sections={content.sections} screenshot={content.screenshot} />
       ) : (
         <>
-          <Hero hero={content.hero} />
+          <Hero hero={content.hero} screenshot={content.screenshot} />
           <Features features={content.features} />
           <CTA cta={content.cta} />
           <FooterSection footer={content.footer} />
