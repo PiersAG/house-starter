@@ -287,6 +287,19 @@ export const DATA_CLASSIFICATION: Record<string, Record<string, ColumnClass>> = 
   },
   // Issue 757: the email provider's delivery reports. No address or content.
   emailEvents: { id: internal, receivedAt: internal, type: internal, messageId: internal, bounceKind: internal },
+  // Issue 1122: what each AI question cost, for the spend caps. Never the question or the answer.
+  aiUsage: {
+    id: internal,
+    userId: internal,
+    feature: internal,
+    model: internal,
+    records: internal,
+    inputTokens: internal,
+    outputTokens: internal,
+    costMicros: internal,
+    settled: internal,
+    createdAt: internal,
+  },
   billableEvents: { id: internal, userId: internal, action: own, quantity: own, occurredAt: own },
   // Issue 379: credits bought and spent. The account sees its own balance; Stripe's ids stay on the server.
   creditLedger: { id: internal, userId: internal, delta: own, reason: own, ref: internal, createdAt: own },

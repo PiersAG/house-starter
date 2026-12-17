@@ -161,6 +161,12 @@ jobs:
             node scripts/check-billing-configured.mjs
           fi
 
+      # app-business-core issue 1122: AI features are released only when the
+      # prompt-injection test set passed for exactly this provider, model, instructions
+      # and limits (lib/ai/release.ts). AI off, as in the template: nothing to check.
+      - name: AI release check (prompt-injection test set passed; fail-closed)
+        run: npm run check:ai-release
+
       # app-business-core #750: every infrastructure dependency pinned — Actions
       # by commit SHA, named runner images, exact Python/npm versions (overrides
       # included), image digests. Renovate moves the pins in its weekly batch.
@@ -193,7 +199,7 @@ jobs:
           node -e '
             const { readFileSync, existsSync } = require("fs");
             const cfg = readFileSync("vitest.config.ts", "utf8");
-            const files = ["lib/password.ts", "lib/rate-limit.ts", "lib/auth-rate-limit.ts", "lib/app-url.ts", "lib/authz.ts", "lib/settings/operator.ts", "lib/users.ts", "lib/db.ts", "lib/crypto/secret-box.ts", "lib/mfa/totp.ts", "lib/mfa/recovery-codes.ts", "lib/mfa/enrollment.ts", "lib/mfa/sign-in.ts", "lib/mfa/route-guard.ts", "lib/vault.ts", "lib/dto.ts", "lib/csrf.ts", "lib/crypto/field-seal.ts"];
+            const files = ["lib/password.ts", "lib/rate-limit.ts", "lib/auth-rate-limit.ts", "lib/app-url.ts", "lib/authz.ts", "lib/settings/operator.ts", "lib/users.ts", "lib/db.ts", "lib/crypto/secret-box.ts", "lib/mfa/totp.ts", "lib/mfa/recovery-codes.ts", "lib/mfa/enrollment.ts", "lib/mfa/sign-in.ts", "lib/mfa/route-guard.ts", "lib/vault.ts", "lib/dto.ts", "lib/csrf.ts", "lib/crypto/field-seal.ts", "lib/ai/ask.ts", "lib/ai/context.ts", "lib/ai/spend.ts", "lib/ai/reply-guard.ts", "lib/ai/instructions.ts", "lib/ai/attacks.ts", "lib/ai/release.ts"];
             const metrics = ["lines", "statements", "branches", "functions"];
             let failed = false;
             for (const f of files) {
@@ -711,6 +717,48 @@ jobs:
       - name: Unit suite (background_jobs = ${{ matrix.state }})
         run: npm run test
 
+  # AI features both-states matrix (app-business-core issue 1122): the per-app switch in
+  # config/ai.ts, flipped like error_tracking. OFF (the template): every AI route is 404 and
+  # no provider is called. ON: every guardrail of docs/ai-guardrails.md holds, and the
+  # prompt-injection test set runs against stand-in models that give in to every attack.
+  ai-matrix:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # Quoted: YAML 1.1 reads bare on/off as booleans.
+        state: ["on", "off"]
+    name: ai_features = ${{ matrix.state }}
+    steps:
+      # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
+      # watch-only): records every outbound connection this job makes, blocks none.
+      - name: Harden the runner (watch outbound traffic)
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Flip the AI features switch (throwaway checkout)
+        run: node scripts/set-flag.mjs --flag ai_features --state ${{ matrix.state }}
+
+      - name: Show resulting AI features posture
+        run: grep -E "^  enabled:" config/ai.ts
+
+      - name: Type check (ai_features ${{ matrix.state }})
+        run: npm run type-check
+
+      - name: Unit suite (ai_features = ${{ matrix.state }})
+        run: npm run test
+
   # PRICING OPTIONS (app-business-core #379): tiers, yearly prices, promotion codes,
   # credits and regional prices, each a per-app switch in config/pricing.ts, off in the
   # template. Both states: this job flips all five together; the unit suite also runs
@@ -1043,7 +1091,7 @@ jobs:
   # cancelled job is not a pass).
   all-ci-passed:
     name: All CI checks passed
-    needs: [toolchain-guard, ci, capability-matrix, billing-matrix, error-tracking-matrix, jobs-matrix, pricing-matrix, active-scan, load-test, correctness-gate]
+    needs: [toolchain-guard, ci, capability-matrix, billing-matrix, error-tracking-matrix, jobs-matrix, ai-matrix, pricing-matrix, active-scan, load-test, correctness-gate]
     if: always()
     runs-on: ubuntu-24.04
     steps:

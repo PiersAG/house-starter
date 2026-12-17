@@ -29,6 +29,7 @@ import { JOBS_SCHEMA_CHANGES } from "@/lib/migrations/changes-jobs";
 import { PRICING_SCHEMA_CHANGES } from "@/lib/migrations/changes-pricing";
 import { LOCALE_SCHEMA_CHANGES } from "@/lib/migrations/changes-locale";
 import { BOOKING_SCHEMA_CHANGES } from "@/lib/migrations/changes-booking";
+import { AI_SCHEMA_CHANGES } from "@/lib/migrations/changes-ai";
 
 export type Plane = "catalog" | "tenant";
 
@@ -432,4 +433,6 @@ export const SCHEMA_CHANGES: SchemaChange[] = [
   ...LOCALE_SCHEMA_CHANGES,
   // Booking (issue 371): kept beside this list, like messaging.
   ...BOOKING_SCHEMA_CHANGES,
+  // AI features (issue 1122): kept beside this list, like messaging.
+  ...AI_SCHEMA_CHANGES,
 ];

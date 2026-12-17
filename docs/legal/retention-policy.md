@@ -54,6 +54,7 @@ Produced from config/personal-data.ts. The retention job (lib/privacy/retention-
 - bookingLinks (Booking service records): While your account is open. On account deletion: deleted.
 - jobs (Messages waiting to be sent): 30 days. Rows older than 30 days are deleted. On account deletion: deleted.
 - creditLedger (Credits you bought): While your account is open. On account deletion: deleted.
+- aiUsage (AI usage records): 90 days. Rows older than 90 days are deleted. On account deletion: deleted.
 
 ## Account deletion
 

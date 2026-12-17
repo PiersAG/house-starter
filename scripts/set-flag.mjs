@@ -15,6 +15,7 @@
 //   • the per-app switch `subscription_active` → rewrites config/billing.ts
 //   • the per-app switch `error_tracking` → rewrites config/error-tracking.ts
 //   • the per-app switch `background_jobs` → rewrites config/jobs.ts
+//   • the per-app switch `ai_features` → rewrites config/ai.ts
 //   • the per-app switches `pricing_options` → rewrites config/pricing.ts (all seven
 //     pricing options at once: tiers, yearly, promotion codes, credits, regional prices,
 //     metered usage, credit top-ups)
@@ -56,6 +57,13 @@ const PER_APP_SWITCHES = {
   background_jobs: {
     file: "config/jobs.ts",
     record: "jobsConfig",
+    key: "enabled",
+  },
+  // AI features (app-business-core issue 1122, the AI guardrails standard). Off: every AI
+  // route answers 404 and no provider is called.
+  ai_features: {
+    file: "config/ai.ts",
+    record: "aiConfig",
     key: "enabled",
   },
   // The pricing options (app-business-core issue 379), each its own switch, flipped

@@ -8,3 +8,4 @@ export * from "@/lib/comms/schema";
 export * from "@/lib/jobs/schema";
 export * from "@/lib/pricing/schema";
 export * from "@/lib/booking/schema";
+export * from "@/lib/ai/schema";

@@ -354,6 +354,52 @@ export default defineConfig({
           branches: 100,
           functions: 100,
         },
+        // The AI guardrails (issue 1122): what may reach an AI provider, what each person
+        // may spend, what an answer may hold, and whether a release may go out. An
+        // uncovered branch is personal data sent out, an unlimited bill, or the app's own
+        // instructions shown to whoever asks.
+        "**/lib/ai/ask.ts": {
+          lines: 100,
+          statements: 100,
+          branches: 100,
+          functions: 100,
+        },
+        "**/lib/ai/context.ts": {
+          lines: 100,
+          statements: 100,
+          branches: 100,
+          functions: 100,
+        },
+        "**/lib/ai/spend.ts": {
+          lines: 100,
+          statements: 100,
+          branches: 100,
+          functions: 100,
+        },
+        "**/lib/ai/reply-guard.ts": {
+          lines: 100,
+          statements: 100,
+          branches: 100,
+          functions: 100,
+        },
+        "**/lib/ai/instructions.ts": {
+          lines: 100,
+          statements: 100,
+          branches: 100,
+          functions: 100,
+        },
+        "**/lib/ai/attacks.ts": {
+          lines: 100,
+          statements: 100,
+          branches: 100,
+          functions: 100,
+        },
+        "**/lib/ai/release.ts": {
+          lines: 100,
+          statements: 100,
+          branches: 100,
+          functions: 100,
+        },
         // Breached passwords and oversized requests (Dispatch AR): a branch here is
         // a breached password let through, or a too-large request not refused.
         "**/lib/password-breach.ts": {

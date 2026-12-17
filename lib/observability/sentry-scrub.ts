@@ -115,13 +115,22 @@ const RULES: [RegExp, string | ((m: string, ...g: string[]) => string)][] = [
   }],
 ];
 
-/** `text` with personal data and secrets replaced, and clipped. */
-export function scrubText(text: string | null | undefined, max: number = MAX_MESSAGE): string {
-  let out = String(text ?? "");
+/**
+ * `text` with every recognisable identifier and secret replaced (emails, phone and card
+ * numbers, addresses of machines, ids, tokens, `secret=value` pairs), quoted words left
+ * alone. Also what the AI layer sends through (lib/ai/context.ts, issue 1122).
+ */
+export function scrubIdentifiers(text: string): string {
+  let out = text;
   for (const [re, to] of RULES) {
     out = out.replace(re, to as never);
   }
-  out = scrubQuoted(out);
+  return out;
+}
+
+/** `text` with personal data and secrets replaced, and clipped. */
+export function scrubText(text: string | null | undefined, max: number = MAX_MESSAGE): string {
+  const out = scrubQuoted(scrubIdentifiers(String(text ?? "")));
   return out.length > max ? `${out.slice(0, max)}…` : out;
 }
 

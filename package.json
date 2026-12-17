@@ -25,6 +25,8 @@
     "test:a11y": "playwright test --project=a11y --project=a11y-phone",
     "test:awkward": "playwright test --project=awkward-chromium --project=awkward-firefox --project=awkward-webkit --project=awkward-iphone-2019 --project=awkward-android-2019-slow --project=awkward-320-slow",
     "test:correctness": "playwright test --project=a11y --project=a11y-phone --project=awkward-chromium --project=awkward-firefox --project=awkward-webkit --project=awkward-iphone-2019 --project=awkward-android-2019-slow --project=awkward-320-slow",
+    "check:ai-release": "tsx scripts/check-ai-release.ts",
+    "ai:attack-set": "tsx scripts/ai-attack-set.ts",
     "check:browser-floor": "tsx scripts/check-browser-floor.ts",
     "check:bundle-size": "tsx scripts/check-bundle-size.ts",
     "edge:firewall:config": "tsx scripts/edge-firewall-config.ts",
