@@ -9,6 +9,8 @@
  * Fetched:    2026-07-26 · Licence: MIT (shadcn/ui)
  *
  * LOCAL MODIFICATIONS:
+ *   `part-table` marks this element for the personality settings (issue 1562): the
+ *   app may give this kind of element its own step. It draws nothing itself.
  *   `Table` accepts `containerProps` (card 2.3.50). Upstream hard-codes the
  *   scroll wrapper as a bare `<div>`, which leaves the one element that
  *   actually scrolls unreachable from the keyboard: a table wider than its
@@ -30,7 +32,7 @@ const Table = React.forwardRef<
 >(({ className, containerProps, ...props }, ref) => (
   <div
     {...containerProps}
-    className={cn("relative w-full overflow-auto", containerProps?.className)}
+    className={cn("part-table relative w-full overflow-auto", containerProps?.className)}
   >
     <table
       ref={ref}

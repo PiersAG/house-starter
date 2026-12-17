@@ -9,6 +9,8 @@
  * Fetched:    2026-07-26 · Licence: MIT (shadcn/ui)
  *
  * LOCAL MODIFICATIONS:
+ *   `part-button` marks this element for the personality settings (issue 1562): the
+ *   app may give this kind of element its own step. It draws nothing itself.
  *   Hover/focus/open state backgrounds remapped from --accent to --muted
  *   (hover:bg-accent, hover:text-accent-foreground). shadcn treats --accent as a SUBDUED
  *   hover background; in this palette --accent is a VIVID brand colour, so
@@ -24,7 +26,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "part-button inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {

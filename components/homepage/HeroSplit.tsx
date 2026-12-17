@@ -34,7 +34,7 @@ import type { HomepageHeroSplit } from "./types";
  */
 export function HeroSplit({ hero }: { hero: HomepageHeroSplit }) {
   return (
-    <section className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-24">
+    <section className="part-hero mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-24">
       {hero.eyebrow ? (
         <p className="text-sm font-medium uppercase tracking-wide text-text-secondary">
           {hero.eyebrow}

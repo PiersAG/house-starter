@@ -9,7 +9,8 @@
  * Fetched:    2026-07-26 · Licence: MIT (shadcn/ui)
  *
  * LOCAL MODIFICATIONS:
- *   none — copied verbatim.
+ *   `part-card` marks this element for the personality settings (issue 1562): the
+ *   app may give this kind of element its own step. It draws nothing itself.
  */
 
 import * as React from "react"
@@ -23,7 +24,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-lg border bg-card text-card-foreground shadow-sm",
+      "part-card rounded-lg border bg-card text-card-foreground shadow-sm",
       className
     )}
     {...props}

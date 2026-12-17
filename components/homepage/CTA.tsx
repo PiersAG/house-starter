@@ -8,7 +8,7 @@ import type { HomepageClosingCta } from "./types";
  */
 export function CTA({ cta }: { cta: HomepageClosingCta }) {
   return (
-    <section className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+    <section className="part-section mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="rounded-lg border border-border bg-surface px-6 py-12 text-center">
         <h2 className="text-2xl font-semibold text-text-primary">
           {cta.heading}
