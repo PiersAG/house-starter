@@ -37,6 +37,7 @@ This list is produced from the app's own data map, so it names everything the ap
 - Booking service records: a scrambled copy of each private booking link, your calendar feed link and your open booking link.
 - Messages waiting to be sent: emails and other work the app does for you after answering: who an email goes to and what it says, kept locked (encrypted) until it is sent, and whether it worked.
 - Credits you bought: the packs of credits you bought and the credits you spent from them, with when.
+- AI usage records: that you asked the app's AI a question, when, and what it cost us — never the question or the answer.
 - Rate-limit counters: Your IP address and account id, as request counters.
 - Hosting request logs: Your IP address, the pages you open and when.
 - Database backups (point-in-time restore, and a nightly copy kept outside the database provider): A copy of the databases, for recovery after a fault.
@@ -61,6 +62,7 @@ This list is produced from the app's own data map, so it names everything the ap
 - Booking service records: To open the right booking page when your client follows your link.
 - Messages waiting to be sent: To answer you at once and do slower work, such as sending emails, straight afterwards, trying again if it fails.
 - Credits you bought: To keep the credits you paid for until you use them.
+- AI usage records: To limit how much AI each account uses, so costs stay under control and the service stays available.
 
 ## Why we use it, and our lawful basis
 
@@ -81,6 +83,7 @@ This list is produced from the app's own data map, so it names everything the ap
 - Booking service records: to provide the service you signed up for (contract).
 - Messages waiting to be sent: to provide the service you signed up for (contract).
 - Credits you bought: to provide the service you signed up for (contract).
+- AI usage records: to keep the service secure and working (legitimate interests).
 
 ## Who we share it with
 
@@ -123,6 +126,7 @@ These services handle it on our behalf, under a data processing agreement with e
 - Booking service records: While your account is open.
 - Messages waiting to be sent: 30 days.
 - Credits you bought: While your account is open.
+- AI usage records: 90 days.
 
 ## How to see your data or ask for it to be deleted
 

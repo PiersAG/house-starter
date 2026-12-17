@@ -62,6 +62,8 @@ function files(dir: string): string[] {
 const NOT_A_RECORD_ID: Record<string, string> = {
   "app/api/settings/[key]/route.ts":
     "[key] names a setting definition from the registry (validated against its shape and the registry), not a record; the value is read and written in the caller's own tenant database, and a client preference is keyed by the session's own user id, never one from the request.",
+  "app/api/ai/[feature]/route.ts":
+    "[feature] is the name of one of the app's AI features, matched against the fixed list in lib/ai/features.ts (issue 1122), not a record; the records it uses are loaded by the feature for the caller's own session, and the answer carries no id.",
   "app/api/auth/[...nextauth]/route.ts": "[...nextauth] is the sign-in library's own action name (signin, callback, csrf), not a record.",
   "app/api/tenant/route.ts":
     "takes no id: the `id` in its file is a field of its answer (TenantResponse), and the workspace comes from the session (getTenantDb).",

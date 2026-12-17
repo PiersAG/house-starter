@@ -116,6 +116,17 @@ for a local time is queueEmail(..., { userId, atLocalTime: "09:00" }), which rea
 the account's own time zone. Each account's region and time zone are users.locale
 and users.time_zone; the app's defaults are config/locale.ts.
 
+# AI features go through one guarded door (app-business-core #1122, #935; docs/ai-guardrails.md)
+
+Never call an AI provider, or import its library, outside lib/ai/provider.ts, and never
+write an AI route: add a feature to lib/ai/features.ts and /api/ai/<name> serves it with
+every guardrail on. Provider, model, prices and limits are settings in config/ai.ts. Name
+every column a feature sends; personal, internal and secret ones are refused. Load only
+the caller's records the question needs. Instructions are confidential and hold no key or
+personal data. A page asks with askFeature() (lib/ai/client.ts) and shows the reply, a
+refusal included, with AiReplyMessage. Never raise a cap, weaken a rule or edit
+tests/ai/attack-record.json by hand: run the test set (npm run ai:attack-set).
+
 # Pricing options are switches, not prices (app-business-core #379; docs/pricing-options.md)
 
 Tiers, yearly prices, promotion codes, credits and regional prices are switches in

@@ -145,6 +145,15 @@ export const ROUTE_LIMITS = {
   // The email provider's delivery reports (app-business-core issue 757): one per
   // message sent, delivered or bounced, from the provider's own servers.
   "email.events": { perClient: { limit: 600, windowSeconds: 60 }, public: true },
+  // A question to the app's AI (app-business-core issue 1122): each one costs money, so it is
+  // tighter than any other route and refused, not served, when the counter cannot be read. The
+  // spend caps (config/ai.ts) sit behind it.
+  "ai.ask": {
+    failClosed: true,
+    perClient: { limit: 20, windowSeconds: 60 },
+    perAccount: { limit: 10, windowSeconds: 60 },
+    public: false,
+  },
   // The default for any feature route a build adds: a generated route names
   // this (or a group of its own added here) — never nothing.
   "app.default": {
