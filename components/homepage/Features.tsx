@@ -14,7 +14,7 @@ export function Features({ features }: { features: HomepageFeature[] }) {
     return null;
   }
   return (
-    <section className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
+    <section className="part-section mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
       <ul className="list-none space-y-4 p-0">
         {features.map((feature, index) => (
           <li

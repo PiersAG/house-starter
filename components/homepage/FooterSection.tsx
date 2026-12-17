@@ -10,7 +10,7 @@ import type { HomepageFooter } from "./types";
  */
 export function FooterSection({ footer }: { footer: HomepageFooter }) {
   return (
-    <section className="border-t border-border px-4 py-8 text-center">
+    <section className="part-section border-t border-border px-4 py-8 text-center">
       <p className="text-sm text-text-secondary">{footer.tagline}</p>
     </section>
   );

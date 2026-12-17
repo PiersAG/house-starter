@@ -77,14 +77,15 @@ describe("fluid type and spacing", () => {
 
   it("emits clamp() for fluid spacing", async () => {
     const css = await buildCss('<div class="p-fluid-md gap-fluid-3xs"></div>');
-    expect(css).toMatch(/padding:\s*clamp\(/);
-    expect(css).toMatch(/gap:\s*clamp\(/);
+    // Scaled by the app's density setting, which is 1 unless it chose another.
+    expect(css).toMatch(/padding:\s*calc\(clamp\(.+\) \* var\(--density, 1\)\)/);
+    expect(css).toMatch(/gap:\s*calc\(clamp\(.+\) \* var\(--density, 1\)\)/);
   });
 
   it("keeps Tailwind's own scales working — this layer is additive", async () => {
     const css = await buildCss('<p class="text-sm p-4 md:flex-row"></p>');
     expect(css).toContain("font-size: 0.875rem");
-    expect(css).toContain("padding: 1rem");
+    expect(css).toContain("padding: calc(1rem * var(--density, 1))");
     expect(css).toMatch(/@media[^{]*768px/);
   });
 });

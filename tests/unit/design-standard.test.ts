@@ -31,7 +31,7 @@ describe("design standard — built into the template", () => {
 
   it("the shared card takes the theme's corner radius", () => {
     const card = read("components/ui/card.tsx");
-    expect(card).toContain('"rounded-lg border bg-card text-card-foreground shadow-sm"');
+    expect(card).toContain('"part-card rounded-lg border bg-card text-card-foreground shadow-sm"');
     expect(card).not.toMatch(/rounded-(xl|2xl|3xl)/);
   });
 });

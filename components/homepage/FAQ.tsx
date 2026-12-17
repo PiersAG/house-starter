@@ -35,7 +35,7 @@ export function FAQ({ faq }: { faq: HomepageFaq }) {
   }
 
   return (
-    <section className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+    <section className="part-section mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
       <h2 className="text-center text-2xl font-semibold text-text-primary">
         {faq.heading}
       </h2>

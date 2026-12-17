@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { getAppName } from "@/lib/branding";
+import { LookPage } from "@/components/LookPage";
 import { OfflineNotice } from "@/components/OfflineNotice";
 import { ErrorReporter } from "@/components/ErrorReporter";
 import { errorTrackingConfig } from "@/config/error-tracking";
@@ -34,6 +35,9 @@ export default async function RootLayout({
     // page and portal below reads them through tailwind.config.ts (LNF.08).
     <html lang="en" className={themeFontClassName}>
       <body className="bg-background text-text-primary">
+        {/* First in <body>, so one page can have its own personality settings
+            (app-business-core issue 1562, docs/personality.md). */}
+        <LookPage />
         <OfflineNotice />
         {/* Browser errors to Sentry, through the app's own /api/error-report —
             mounted only while error tracking is on and connected (issue 761). */}

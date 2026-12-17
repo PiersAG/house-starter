@@ -115,7 +115,10 @@ export const TYPOGRAPHY_TOKENS: Record<string, string> = {
   "--font-display": `var(--font-theme-display, var(--font-theme-sans, ui-sans-serif)), ${SYSTEM_SANS}`,
   "--font-mono": SYSTEM_MONO,
   ...Object.fromEntries(
-    Object.entries(FLUID_TYPE).map(([step, [min, max]]) => [`--text-fluid-${step}`, fluid(min, max)]),
+    Object.entries(FLUID_TYPE).map(([step, [min, max]]) => [
+      `--text-fluid-${step}`,
+      fluid(min, max),
+    ]),
   ),
 };
 
@@ -127,6 +130,55 @@ const typography = plugin(({ addBase }) => {
     "h1, h2, h3, h4, h5, h6": { fontFamily: "var(--font-display)" },
   });
 });
+
+/* ── PERSONALITY SETTINGS (app-business-core issue 1562) ──────────────────────
+ *
+ * Depth, density, corners, motion and type size are TOKENS an app carries in the
+ * generated block at the end of app/globals.css, one vetted step each
+ * (design-library/personality.json in app-business-core; docs/personality.md).
+ * The normal classes read them here, so shadow-sm, p-4, gap-2, transition-colors
+ * and text-xl follow the app's settings with nothing to remember.
+ *
+ * Every token is read WHERE THE CLASS IS USED and has its usual value as the
+ * fallback: a step set on one page or one kind of element reaches everything
+ * inside it, and an app whose globals.css has no block looks exactly as before.
+ */
+
+/** Padding, gaps and margins follow --density. Heights and widths do not, so a
+ *  44px control stays 44px however compact the app is. */
+export function dense(spacing: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(spacing).map(([step, size]) => [
+      step,
+      step === "px" || step === "0"
+        ? size
+        : `calc(${size} * var(--density, 1))`,
+    ]),
+  );
+}
+
+const usual = (size: string) => `calc(${size} * var(--type-scale, 1))`;
+
+/** Heading sizes (text-lg and larger) follow --type-scale. Reading sizes do not.
+ *  The sizes and line heights are Tailwind's own. */
+const HEADING_SIZES: Record<string, [string, { lineHeight: string }]> = {
+  lg: [usual("1.125rem"), { lineHeight: usual("1.75rem") }],
+  xl: [usual("1.25rem"), { lineHeight: usual("1.75rem") }],
+  "2xl": [usual("1.5rem"), { lineHeight: usual("2rem") }],
+  "3xl": [usual("1.875rem"), { lineHeight: usual("2.25rem") }],
+  "4xl": [usual("2.25rem"), { lineHeight: usual("2.5rem") }],
+  "5xl": [usual("3rem"), { lineHeight: "1" }],
+  "6xl": [usual("3.75rem"), { lineHeight: "1" }],
+  "7xl": [usual("4.5rem"), { lineHeight: "1" }],
+  "8xl": [usual("6rem"), { lineHeight: "1" }],
+  "9xl": [usual("8rem"), { lineHeight: "1" }],
+};
+
+/** The fluid steps that are headings; xs, sm and base are reading sizes. */
+const FLUID_HEADINGS = new Set(["lg", "xl", "2xl", "3xl", "4xl"]);
+
+/** Transition lengths follow --motion, never past 300ms (design standard DS-MOTION). */
+const paced = (ms: number) => `min(calc(${ms}ms * var(--motion, 1)), 300ms)`;
 
 const config: Config = {
   content: [
@@ -239,12 +291,47 @@ const config: Config = {
          though build-init overwrites app/globals.css. An app or theme that
          wants a different scale sets the token in its own :root (later in the
          stylesheet, so it wins); nothing here has to change. */
-      fontSize: Object.fromEntries(
-        Object.entries(FLUID_TYPE).map(([step, [, , lineHeight]]) => [
-          `fluid-${step}`,
-          [`var(--text-fluid-${step})`, { lineHeight }],
-        ]),
-      ),
+      fontSize: {
+        ...HEADING_SIZES,
+        ...Object.fromEntries(
+          Object.entries(FLUID_TYPE).map(([step, [, , lineHeight]]) => [
+            `fluid-${step}`,
+            [
+              FLUID_HEADINGS.has(step)
+                ? usual(`var(--text-fluid-${step})`)
+                : `var(--text-fluid-${step})`,
+              { lineHeight },
+            ],
+          ]),
+        ),
+      },
+
+      /* ── Personality: spacing, shadows and motion (issue 1562, see dense() above) ── */
+      padding: ({ theme }) => dense(theme("spacing") as Record<string, string>),
+      margin: ({ theme }) => dense(theme("spacing") as Record<string, string>),
+      gap: ({ theme }) => dense(theme("spacing") as Record<string, string>),
+      space: ({ theme }) => dense(theme("spacing") as Record<string, string>),
+      // The fallbacks are Tailwind's own shadows.
+      boxShadow: {
+        sm: "var(--shadow-sm, 0 1px 2px 0 rgb(0 0 0 / 0.05))",
+        DEFAULT:
+          "var(--shadow-base, 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1))",
+        md: "var(--shadow-md, 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1))",
+        lg: "var(--shadow-lg, 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1))",
+      },
+      transitionDuration: {
+        DEFAULT: paced(150),
+        75: paced(75),
+        100: paced(100),
+        150: paced(150),
+        200: paced(200),
+        300: paced(300),
+      },
+      animation: {
+        // The loading placeholder. The spinner keeps turning: it says work is going on.
+        pulse:
+          "pulse calc(2s * var(--motion, 1)) cubic-bezier(0.4, 0, 0.6, 1) infinite",
+      },
 
       /* ── Font families (card LNF.08, A2 — typography is half of a theme) ────
          Every family reads a TOKEN, never a hardcoded name. The tokens are set

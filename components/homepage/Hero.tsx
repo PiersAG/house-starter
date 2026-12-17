@@ -7,7 +7,7 @@ import type { HomepageHero } from "./types";
  */
 export function Hero({ hero }: { hero: HomepageHero }) {
   return (
-    <section className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-24">
+    <section className="part-hero mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-24">
       <h1 className="text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl">
         {hero.heading}
       </h1>
