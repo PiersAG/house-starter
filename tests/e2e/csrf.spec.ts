@@ -18,6 +18,7 @@ import { relative } from "node:path";
 import { appDir, discoverAllRoutes, isWritable } from "../isolation/route-map";
 import { EXEMPT, PENDING } from "../unit/csrf-routes";
 import { BASE_URL, client, ensureAccount, signIn, writeHeaders } from "./session-helpers";
+import { aiConfig } from "@/config/ai";
 import { isPathDisabledByCapability } from "@/lib/capabilities/routes";
 
 const ROOT = process.cwd(); // appDir() is <ROOT>/app
@@ -48,7 +49,10 @@ test.describe("request-verification tokens (#353)", () => {
         const res = await a.fetch(concrete(route.path), { method, headers, data: {}, maxRedirects: 0 });
         // A switched-off capability's endpoint is absent (issue 401; capability-model-spec R2):
         // the edge answers 404 to everyone before anything runs, so it refuses this too.
-        const expected = isPathDisabledByCapability(route.path) ? 404 : 403;
+        // So is the AI endpoint while the app's AI is off (config/ai.ts, issue 1122): the route
+        // answers 404 to everyone before it reads the session or the request.
+        const aiOff = !aiConfig.enabled && route.path === "/api/ai/[feature]";
+        const expected = aiOff || isPathDisabledByCapability(route.path) ? 404 : 403;
         expect(res.status(), `${method} ${route.path}: ${(await res.text()).slice(0, 120)}`).toBe(expected);
         checked.push(`${method} ${route.path}`);
       }
