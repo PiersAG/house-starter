@@ -729,6 +729,8 @@ jobs:
         # Quoted: YAML 1.1 reads bare on/off as booleans.
         state: ["on", "off"]
     name: ai_features = ${{ matrix.state }}
+    permissions:
+      contents: read
     steps:
       # Outbound-network watch (app-business-core #895; CEO ruling 2026-11-04, option A,
       # watch-only): records every outbound connection this job makes, blocks none.
