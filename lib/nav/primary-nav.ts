@@ -19,13 +19,16 @@ export type NavItem = {
   label: string;
   /** Capability flag this entry belongs to; absent = core/kernel (always shown). */
   requiresFlag?: string;
+  /** Not one of the app's main areas (settings, account, help). In a phone-first app
+   *  (config/layout.ts) it sits behind More, never in the bar; other layouts ignore it. */
+  secondary?: true;
 };
 
 /** Core/kernel entries — always shown (no capability flag). */
 const CORE_NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/dashboard/settings", label: "Settings" },
-  { href: "/account", label: "Account" },
+  { href: "/dashboard/settings", label: "Settings", secondary: true },
+  { href: "/account", label: "Account", secondary: true },
 ];
 
 /**
