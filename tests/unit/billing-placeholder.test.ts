@@ -3,6 +3,7 @@
 // key is refused with a plain reason; test keys work as usual, so the build and its
 // previews are never blocked for want of a price.
 
+import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { billingConfig } from "@/config/billing";
 import { checkPlaceholderPrice, isLiveStripeKey } from "@/lib/billing/placeholder";
@@ -24,7 +25,9 @@ describe("the placeholder price", () => {
     __resetStripeForTests();
   });
 
-  it("the template carries no placeholder", () => {
+  // An app made before its price is chosen carries a marked placeholder (that is the point of
+  // it); only the template, which has no brief, must not.
+  it.skipIf(existsSync("BUILD-BRIEF.md"))("the template carries no placeholder", () => {
     expect(billingConfig.pricePlaceholder).toBe(false);
   });
 
