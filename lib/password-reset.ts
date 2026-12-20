@@ -250,7 +250,7 @@ export async function requestPasswordReset(
 }
 
 /** The route whose answer the reset request runs after (its failures are filed under it). */
-export const FORGOT_PASSWORD_ROUTE = "/api/auth/forgot-password";
+export const RESET_REQUEST_ROUTE = "/api/auth/forgot-password";
 
 /**
  * Run requestPasswordReset once the forgot-password answer has been sent
@@ -274,9 +274,9 @@ export function requestPasswordResetAfterAnswer(
       await requestPasswordReset(db, email, options);
     } catch (err) {
       await recordError({
-        message: `${FORGOT_PASSWORD_ROUTE}: password-reset request failed after the answer`,
+        message: `${RESET_REQUEST_ROUTE}: password-reset request failed after the answer`,
         stack: err instanceof Error ? (err.stack ?? err.message) : String(err),
-        route: FORGOT_PASSWORD_ROUTE,
+        route: RESET_REQUEST_ROUTE,
         method: "POST",
       });
     }

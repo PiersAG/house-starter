@@ -6,6 +6,7 @@
 // client may have only a few bookings waiting at once (lib/booking/policy.ts).
 
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { catalogDb } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
 import { verifySameOrigin } from "@/lib/csrf";
@@ -21,10 +22,14 @@ import { clientBody } from "@/lib/booking/client-page";
 import { recordError } from "@/lib/observability/error-log";
 import { withRequestLog } from "@/lib/observability/with-request-log";
 import { withRouteLimit } from "@/lib/abuse/route-limit";
+import { parseQuery, queryField, rawField } from "@/lib/validation/input";
 
 export const runtime = "nodejs";
 const ROUTE = "/api/bookings/c/[token]";
 const ID = /^[0-9a-f-]{36}$/;
+
+const linkQuery = z.object({ service: queryField, from: queryField, move: queryField, paid: queryField });
+const linkForm = z.object({ action: rawField, service: rawField, starts: rawField, address: rawField, booking: rawField });
 
 type Ctx = { params: Promise<{ token: string }> };
 
@@ -40,12 +45,15 @@ async function render(
   const opened = await openClientLink(catalogDb, getDb, token);
   if (!opened) return pageResponse(404, "Link not found", appName, notice(NOT_FOUND));
   const d = await bookingDeps(opened.tenantId, opened.tenant, url.origin, ROUTE, request.method);
-  const service = url.searchParams.get("service");
-  const fromRaw = Number(url.searchParams.get("from") ?? "0");
+  // An address that does not read as ours shows the plain page, as an unknown value always has.
+  const asked = parseQuery(linkQuery, url.searchParams);
+  const query = asked.ok ? asked.data : {};
+  const service = query.service;
+  const fromRaw = Number(query.from ?? "0");
   const from = Number.isSafeInteger(fromRaw) && fromRaw > 0 ? fromRaw : Date.now();
-  const move = url.searchParams.get("move");
+  const move = query.move;
   const view = await clientView(d, opened.client, service && ID.test(service) ? service : null, from);
-  const paid = url.searchParams.get("paid") === "1" ? "Thank you. Your booking is confirmed as soon as the payment comes through." : null;
+  const paid = query.paid === "1" ? "Thank you. Your booking is confirmed as soon as the payment comes through." : null;
   return pageResponse(
     opts.status ?? 200,
     "Book a session",
@@ -94,9 +102,9 @@ async function handlePOST(request: Request, context: Ctx): Promise<Response> {
   const forged = verifySameOrigin(request);
   if (forged) return forged;
   const { token } = await context.params;
-  let form: FormData;
+  let form: z.infer<typeof linkForm>;
   try {
-    form = await request.formData();
+    form = linkForm.parse(Object.fromEntries(await request.formData()));
   } catch {
     return NextResponse.json({ error: "Send the form." }, { status: 400 });
   }
@@ -105,25 +113,25 @@ async function handlePOST(request: Request, context: Ctx): Promise<Response> {
     const opened = await openClientLink(catalogDb, getDb, token);
     if (!opened) return render(request, token);
     const d = await bookingDeps(opened.tenantId, opened.tenant, url.origin, ROUTE, "POST");
-    const action = form.get("action");
+    const action = form.action;
     const back = (message: string) => render(request, token, { message });
     if (action === "book") {
       const out = await clientBook(d, opened.client, {
-        serviceId: form.get("service"),
-        starts: form.get("starts"),
-        address: form.get("address"),
+        serviceId: form.service ?? null,
+        starts: form.starts ?? null,
+        address: form.address ?? null,
         timeZone: headerLocale(request.headers).timeZone ?? null,
         returnPath: self,
       });
       return out.kind === "pay" ? NextResponse.redirect(out.url, 303) : back(out.message);
     }
     if (action === "pay") {
-      const out = await clientPay(d, opened.client, form.get("booking"), self);
+      const out = await clientPay(d, opened.client, form.booking ?? null, self);
       return out.kind === "checkout" ? NextResponse.redirect(out.url, 303) : back("This booking is already paid.");
     }
-    if (action === "cancel") return back(await clientCancel(d, opened.client, form.get("booking")));
+    if (action === "cancel") return back(await clientCancel(d, opened.client, form.booking ?? null));
     if (action === "move") {
-      await clientReschedule(d, opened.client, form.get("booking"), form.get("starts"));
+      await clientReschedule(d, opened.client, form.booking ?? null, form.starts ?? null);
       return back("Moved. A confirmation is on its way.");
     }
     return render(request, token, { status: 400, error: "Choose what to do." });

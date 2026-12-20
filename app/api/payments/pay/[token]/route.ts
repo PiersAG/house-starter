@@ -9,6 +9,7 @@
 // cookie and no nonce; the edge middleware still sets its security headers.
 
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { catalogDb } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
 import { requireCapabilityForPath } from "@/lib/capabilities/guard";
@@ -21,6 +22,7 @@ import { stripeCalls } from "@/lib/payments/stripe-calls";
 import { recordError } from "@/lib/observability/error-log";
 import { withRequestLog } from "@/lib/observability/with-request-log";
 import { withRouteLimit } from "@/lib/abuse/route-limit";
+import { parseQuery, queryField } from "@/lib/validation/input";
 
 export const runtime = "nodejs";
 const ROUTE = "/api/payments/pay/[token]";
@@ -43,12 +45,15 @@ async function page(status: number, title: string, body: string): Promise<Respon
   });
 }
 
+const backQuery = z.object({ result: queryField });
+
 async function handleGET(request: Request, context: { params: Promise<{ token: string }> }): Promise<Response> {
   const url = new URL(request.url);
   const denied = requireCapabilityForPath(url.pathname);
   if (denied) return denied;
   const { token } = await context.params;
-  const result = url.searchParams.get("result");
+  const asked = parseQuery(backQuery, url.searchParams);
+  const result = asked.ok ? asked.data.result : undefined;
   if (result === "done") {
     return page(200, "Thank you", "Your payment has gone through. Stripe emails you a receipt; there is nothing more to do here.");
   }

@@ -18,8 +18,13 @@ import { signIn } from "@/lib/auth";
 import { mfaSignInReason } from "@/lib/mfa/sign-in";
 import { ownerPassOn } from "@/lib/owner-pass";
 import { ensureDeviceCookie } from "@/lib/session/context";
+import { parseQuery } from "@/lib/validation/input";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+// A pass is a signed token; a longer one than any we make is refused as a wrong one is.
+const passQuery = z.object({ pass: z.string().max(4096).optional() });
 
 const plain = (status: number, body: string) =>
   new NextResponse(body, {
@@ -30,7 +35,8 @@ const plain = (status: number, body: string) =>
 export async function GET(req: NextRequest) {
   if (!ownerPassOn(process.env)) return plain(404, "Not found");
   if (await guardRouteAction("auth.signin")) return plain(429, ROUTE_LIMIT_MESSAGE);
-  const pass = req.nextUrl.searchParams.get("pass") ?? "";
+  const asked = parseQuery(passQuery, req.nextUrl.searchParams);
+  const pass = asked.ok ? (asked.data.pass ?? "") : "";
   // This browser's device id, for the device list and the sign-in risk checks.
   await ensureDeviceCookie();
   try {

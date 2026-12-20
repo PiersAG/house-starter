@@ -153,7 +153,7 @@ export async function wipeTenantDatabase(tenant: AppDatabase): Promise<string[]>
   );
   const names = res.map((r) => r.name);
   for (const name of names) {
-    await tenant.run(sql.raw(`DELETE FROM ${sqlIdent(name)}`));
+    await tenant.run(sql`DELETE FROM ${sql.identifier(sqlIdent(name))}`);
   }
   return names;
 }

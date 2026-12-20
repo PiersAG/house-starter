@@ -115,7 +115,10 @@ export function buildSecurityTxt(
   now: Date = new Date(),
 ): string {
   const base = baseUrl.replace(/\/+$/, "");
-  const expires = new Date(now.getTime() + SECURITY_TXT_VALID_DAYS * 24 * 60 * 60 * 1000);
+  // To the day: the answer may be stored, so it is the same one for everybody all day. To the
+  // second, two requests a moment apart differed, and the payload audit failed by chance.
+  const day = 24 * 60 * 60 * 1000;
+  const expires = new Date((Math.floor(now.getTime() / day) + SECURITY_TXT_VALID_DAYS) * day);
   return [
     `Contact: ${contact ? `mailto:${contact}` : `${base}/contact`}`,
     `Expires: ${expires.toISOString().replace(/\.\d{3}Z$/, "Z")}`,

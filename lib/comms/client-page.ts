@@ -7,20 +7,21 @@
 
 import "server-only";
 
+import { PLAIN } from "@/lib/plain-page-colours";
 import { html, type SafeHtml } from "@/lib/email/templates/html";
 import { BODY_MAX, NAME_MAX } from "@/lib/comms/input";
 import type { Message, MessageThread } from "@/lib/schema";
 import { formatDateTime, type LocaleContext } from "@/lib/locale/format";
 
-const FIELD = "display:block;width:100%;box-sizing:border-box;margin-top:.25rem;padding:.5rem;font:inherit;border:1px solid #71717a;border-radius:.375rem";
-const BUTTON = "margin-top:.75rem;padding:.5rem 1rem;font:inherit;background:#18181b;color:#ffffff;border:0;border-radius:.375rem";
+const FIELD = `display:block;width:100%;box-sizing:border-box;margin-top:.25rem;padding:.5rem;font:inherit;border:1px solid ${PLAIN.border};border-radius:.375rem`;
+const BUTTON = `margin-top:.75rem;padding:.5rem 1rem;font:inherit;background:${PLAIN.ink};color:${PLAIN.paper};border:0;border-radius:.375rem`;
 
 
 export function pageResponse(status: number, title: string, appName: string, body: SafeHtml): Response {
   const doc = html`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>${title} — ${appName}</title></head>
-<body style="font-family:system-ui,sans-serif;max-width:36rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#18181b">
+<body style="font-family:system-ui,sans-serif;max-width:36rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:${PLAIN.ink}">
 <main><h1 style="font-size:1.4rem">${title}</h1>${body}</main></body></html>`;
   return new Response(doc.value, {
     status,
@@ -33,7 +34,7 @@ export function notice(text: string): SafeHtml {
 }
 
 function errorLine(error: string | null): SafeHtml | null {
-  return error ? html`<p role="alert" style="color:#b91c1c;font-weight:600">${error}</p>` : null;
+  return error ? html`<p role="alert" style="color:${PLAIN.error};font-weight:600">${error}</p>` : null;
 }
 
 export function threadBody(v: {
@@ -49,8 +50,8 @@ export function threadBody(v: {
   reader: LocaleContext;
 }): SafeHtml {
   const items = v.messages.map(
-    (m) => html`<li style="margin:0 0 1rem;padding:.75rem;border:1px solid #d4d4d8;border-radius:.5rem">
-<p style="margin:0;font-size:.85rem;color:#52525b">${m.sender === "owner" ? v.fromName : "You"} · ${formatDateTime(m.createdAt, v.reader)}</p>
+    (m) => html`<li style="margin:0 0 1rem;padding:.75rem;border:1px solid ${PLAIN.hairline};border-radius:.5rem">
+<p style="margin:0;font-size:.85rem;color:${PLAIN.muted}">${m.sender === "owner" ? v.fromName : "You"} · ${formatDateTime(m.createdAt, v.reader)}</p>
 <p style="margin:.25rem 0 0;white-space:pre-wrap">${m.body}</p></li>`,
   );
   const write = v.canWrite

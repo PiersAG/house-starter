@@ -88,7 +88,7 @@ describe("buildSecurityTxt (RFC 9116)", () => {
     expect(txt).toBe(
       [
         "Contact: mailto:sec@a.com",
-        "Expires: 2027-04-30T12:00:00Z",
+        "Expires: 2027-04-30T00:00:00Z",
         "Policy: https://app.example.com/security#report",
         "Canonical: https://app.example.com/.well-known/security.txt",
         "Preferred-Languages: en",
@@ -99,6 +99,8 @@ describe("buildSecurityTxt (RFC 9116)", () => {
   });
 
   it("falls back to the contact page when no address is set", () => {
+    const later = new Date(now.getTime() + 1500);
+    expect(buildSecurityTxt("https://app.example.com", null, later)).toBe(buildSecurityTxt("https://app.example.com", null, now));
     expect(buildSecurityTxt("https://app.example.com", null, now)).toMatch(/^Contact: https:\/\/app\.example\.com\/contact$/m);
   });
 

@@ -6,6 +6,7 @@
 // is off (404); a post is accepted from this app's own origin only and rate-limited per address.
 
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { catalogDb } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
 import { verifySameOrigin } from "@/lib/csrf";
@@ -22,9 +23,12 @@ import { publicBody } from "@/lib/booking/client-page";
 import { recordError } from "@/lib/observability/error-log";
 import { withRequestLog } from "@/lib/observability/with-request-log";
 import { withRouteLimit } from "@/lib/abuse/route-limit";
+import { rawField } from "@/lib/validation/input";
 
 export const runtime = "nodejs";
 const ROUTE = "/api/bookings/p/[token]";
+
+const startForm = z.object({ name: rawField, email: rawField });
 
 type Ctx = { params: Promise<{ token: string }> };
 
@@ -69,9 +73,9 @@ async function handlePOST(request: Request, context: Ctx): Promise<Response> {
   const forged = verifySameOrigin(request);
   if (forged) return forged;
   const { token } = await context.params;
-  let form: FormData;
+  let form: z.infer<typeof startForm>;
   try {
-    form = await request.formData();
+    form = startForm.parse(Object.fromEntries(await request.formData()));
   } catch {
     return NextResponse.json({ error: "Send the form." }, { status: 400 });
   }
@@ -79,7 +83,7 @@ async function handlePOST(request: Request, context: Ctx): Promise<Response> {
     const link = await resolveBookingLink(catalogDb, token, "public");
     if (!link) return render(token);
     const d = await bookingDeps(link.tenantId, await getDb(link.tenantId), url.origin, ROUTE, "POST");
-    const path = await publicStart(d, { name: form.get("name"), email: form.get("email") });
+    const path = await publicStart(d, { name: form.name ?? null, email: form.email ?? null });
     return NextResponse.redirect(new URL(path, url.origin), 303);
   } catch (err) {
     if (err instanceof BookingRefusal) return render(token, { status: err.status, error: err.message });

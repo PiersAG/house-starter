@@ -37,16 +37,19 @@ async function seed(root: string): Promise<string> {
     const url = `file:${join(root, `${id}.db`)}`;
     await migrateTenant(url);
     const t = createClient({ url });
-    await t.execute({
-      sql: "INSERT INTO tenant_meta (id, tenant_id, label) VALUES (?, ?, ?)",
-      args: [`m-${id}`, id, `Drill tenant ${id} — it's test data`],
-    });
-    for (let i = 0; i < 50; i++) {
-      await t.execute({
-        sql: "INSERT INTO record_events (id, entity, entity_key, action, version, actor, data, occurred_at) VALUES (?, ?, ?, 'created', 1, 'drill', ?, ?)",
-        args: [`e${i}`, "client", `c${i}`, JSON.stringify({ n: i, note: "drill" }), 1_700_000_000 + i],
-      });
-    }
+    await t.batch(
+      [
+        {
+          sql: "INSERT INTO tenant_meta (id, tenant_id, label) VALUES (?, ?, ?)",
+          args: [`m-${id}`, id, `Drill tenant ${id} — it's test data`],
+        },
+        ...Array.from({ length: 50 }, (_, i) => ({
+          sql: "INSERT INTO record_events (id, entity, entity_key, action, version, actor, data, occurred_at) VALUES (?, ?, ?, 'created', 1, 'drill', ?, ?)",
+          args: [`e${i}`, "client", `c${i}`, JSON.stringify({ n: i, note: "drill" }), 1_700_000_000 + i],
+        })),
+      ],
+      "write",
+    );
     t.close();
     await catalog.execute({ sql: "INSERT INTO tenants (id, db_url, label) VALUES (?, ?, ?)", args: [id, url, id] });
   }

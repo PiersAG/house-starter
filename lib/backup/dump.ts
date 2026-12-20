@@ -69,15 +69,15 @@ export async function dumpDatabase(client: Client): Promise<DatabaseDump> {
     lines.push(`${t.sql};`);
     const cols = await client.execute(`PRAGMA table_info(${sqlIdent(t.name)})`);
     const names = cols.rows.map((c) => String((c as Record<string, unknown>).name));
-    const data = await client.execute(
-      `SELECT * FROM ${sqlIdent(t.name)} ORDER BY ${names.map((n) => sqlIdent(n)).join(", ")}`,
-    );
+    const data = await client.execute(`SELECT * FROM ${sqlIdent(t.name)}`);
     rows[t.name] = data.rows.length;
     const target = `${sqlIdent(t.name)} (${names.map((n) => sqlIdent(n)).join(", ")})`;
-    for (const row of data.rows) {
+    // In one fixed order, so the same data always gives the same dump and checksum.
+    const inserts = data.rows.map((row) => {
       const values = names.map((n) => sqlLiteral((row as Record<string, unknown>)[n]));
-      lines.push(`INSERT INTO ${target} VALUES (${values.join(", ")});`);
-    }
+      return `INSERT INTO ${target} VALUES (${values.join(", ")});`;
+    });
+    for (const line of inserts.sort()) lines.push(line);
   }
   // Indexes, triggers and views after the data, as sqlite3's own .dump does.
   for (const o of rest.sort((a, b) => `${a.type}:${a.name}`.localeCompare(`${b.type}:${b.name}`))) {

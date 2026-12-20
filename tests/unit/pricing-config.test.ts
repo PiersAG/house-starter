@@ -2,6 +2,7 @@
 // posture the CI pricing-matrix job leaves it, and in every app built from the template.
 
 import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { billingConfig } from "@/config/billing";
 import { pricingConfig, pricingSwitches } from "@/config/pricing";
@@ -25,7 +26,10 @@ describe("config/pricing.ts", () => {
   });
 
   it("in a built app, every switched-on option has its prices in config/billing.ts", () => {
-    if (!TEMPLATE) expect(missingPrices()).toEqual([]);
+    // Asked of the app's own switches. The pricing-matrix job flips them in a checkout it
+    // throws away, where a price the app never chose is rightly missing (K9Coach, 20 Dec 2026).
+    const asCommitted = spawnSync("git", ["diff", "--quiet", "HEAD", "--", "config/pricing.ts"]).status === 0;
+    if (!TEMPLATE && asCommitted) expect(missingPrices()).toEqual([]);
   });
 
   it("every switch is a plain true or false in the file, so the matrix can flip it", () => {
