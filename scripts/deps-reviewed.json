@@ -2,6 +2,14 @@
   "_comment": "Reviewed flags for the whole-lockfile audit (#749, agents/build/check_deps_existence.py rules 6-8). A flag passes only when an entry here names its package and rule (and, for a maintainer change or a new package, the exact people added) with a reason and a review date. Existence and lockfile-source failures can never be reviewed. This copy is the factory's: the build loop and the dashboard job read it, never a file in an app's workspace, so the build assistant cannot review its own packages. house-starter carries the same entries in scripts/deps-reviewed.json for the template's and every app's CI. Add an entry only after reading the package's registry record, in a reviewed pull request.",
   "reviewed": [
     {
+      "package": "y18n",
+      "rule": "maintainer change",
+      "detail": "shadowspawn",
+      "reviewed_on": "2026-12-20",
+      "by": "Claude (strategic chat)",
+      "reason": "npm record read 2026-12-20: 6.0.0 (published 2026-12-18 05:16 UTC) was published by GitHub Actions through npm trusted publishing with SLSA provenance, from github.com/yargs/y18n master (df3e8dbd, release-please.yml), approved by shadowspawn. It lists bcoe, nexdrew and shadowspawn; 5.0.8 listed bcoe, nexdrew and oss-bot. shadowspawn is John Gee, already reviewed on 2026-12-17 for yargs-parser, and an npm maintainer of yargs, cliui and commander (on commander since 2019). 6.0.0 has no install script. The lockfile does not take 6.0.0: house-starter locks y18n 4.0.3 (published 2021-04-07), reached only through qrcode's yargs 15.4.1."
+    },
+    {
       "package": "yargs-parser",
       "rule": "maintainer change",
       "detail": "shadowspawn",

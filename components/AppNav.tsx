@@ -45,6 +45,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { visibleNavItems, type NavItem } from "@/lib/nav/primary-nav";
+import { appLayout, type AppLayout } from "@/config/layout";
 import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
 
@@ -82,20 +83,34 @@ const AppNavMore = dynamic(() => import("@/components/AppNavMore"));
  */
 export const MAX_TABS = 5;
 
-/** Split the links into the ones the bar shows and the ones "More" holds. */
-export function partitionNav(items: NavItem[]): { tabs: NavItem[]; overflow: NavItem[] } {
-  if (items.length <= MAX_TABS) return { tabs: items, overflow: [] };
+/**
+ * Split the links into the ones the bar shows and the ones "More" holds.
+ *
+ * In a phone-first app (config/layout.ts) the bar holds the main areas only: every
+ * `secondary` entry is behind More, however few entries there are.
+ */
+export function partitionNav(
+  items: NavItem[],
+  layout: AppLayout = appLayout,
+): { tabs: NavItem[]; overflow: NavItem[] } {
+  const behindMore = layout === "phone-first" ? items.filter((i) => i.secondary) : [];
+  const main = items.filter((i) => !behindMore.includes(i));
+  if (behindMore.length === 0 && main.length <= MAX_TABS) return { tabs: main, overflow: [] };
   // One slot is spent on the More trigger itself, so the bar shows MAX_TABS - 1
   // real destinations — otherwise adding More would push the count to six.
-  return { tabs: items.slice(0, MAX_TABS - 1), overflow: items.slice(MAX_TABS - 1) };
+  return {
+    tabs: main.slice(0, MAX_TABS - 1),
+    overflow: [...main.slice(MAX_TABS - 1), ...behindMore],
+  };
 }
 
-export function AppNav({ items }: { items?: NavItem[] } = {}) {
+export function AppNav({ items, layout }: { items?: NavItem[]; layout?: AppLayout } = {}) {
   const pathname = usePathname();
   // `items` is a seam for tests and for any future surface needing a different
-  // set; production callers pass nothing and get the real, flag-filtered nav.
+  // set, and `layout` one for tests; production callers pass nothing and get the real,
+  // flag-filtered nav in the app's own layout.
   const links = items ?? visibleNavItems();
-  const { tabs, overflow } = partitionNav(links);
+  const { tabs, overflow } = partitionNav(links, layout);
   const overflowActive = overflow.some((i) => i.href === pathname);
 
   /** One destination, in whichever arrangement is currently rendering. The

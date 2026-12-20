@@ -176,7 +176,25 @@ behaviours (scroll with a pinned first column; hide ranked columns until there
 is room) are driven by container queries on the table's own container, chosen
 per table with one prop. Card 2.3.50.
 
-## 5. Checklist for new UI
+## 5. Phone-first
+
+An app whose `config/layout.ts` says `phone-first` is built for one hand on a phone.
+The factory sets it from the layout chosen on the Requirements page; never edit it.
+
+- **The bar holds the app's main areas, three or four of them**, plus More. List them
+  first in `lib/nav/primary-nav.ts`, the most used first. Settings, account, help and
+  anything else that is not a main area carries `secondary: true` and sits behind More.
+- **One column on a phone.** A second column appears only through a container variant.
+- **Each screen's one main action goes in `<PrimaryAction>`**
+  (`components/PrimaryAction.tsx`), last in the page's main column. On a phone it stays
+  just above the bar, full width and at least 44px tall, however long the page is.
+- **The wide screen is the extra.** At `roomy` the bar is the row along the top of the
+  page, or a side rail if the design says so, with the same entries.
+
+The template's own value is `multi-page`, where `secondary` changes nothing and
+`<PrimaryAction>` is a button in its normal place.
+
+## 6. Checklist for new UI
 
 - Tabular data? `DataTable` — never a hand-rolled `<table>`.
 - Reflowing inside a component? Use a container variant, not `md:`.
@@ -186,7 +204,7 @@ per table with one prop. Card 2.3.50.
 - Does anything reach for `useMediaQuery`? It should not — that is a flash and a
   hydration mismatch waiting to happen.
 
-## 6. Where this lives
+## 7. Where this lives
 
 `tailwind.config.ts` — the `fluid()` helper, the fluid scales, the named
 container sizes, and the plugin registration. **Not `app/globals.css`**: the
