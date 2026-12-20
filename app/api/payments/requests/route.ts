@@ -4,6 +4,7 @@
 // the payout account is active (W2.2). The currency comes from billing.currency.
 
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { catalogDb } from "@/lib/catalog";
 import { verifyCsrf } from "@/lib/csrf";
@@ -21,6 +22,18 @@ import { sessionAccount } from "@/lib/abuse/session-account";
 export const runtime = "nodejs";
 const ROUTE = "/api/payments/requests";
 
+// The fields a payment request may carry, and no other. What each may hold, and the message
+// for one that is wrong, is checkRequestInput's (lib/payments/service.ts).
+const field = z.unknown();
+const requestBody = z.object({
+  clientName: field,
+  clientEmail: field,
+  description: field,
+  amount: field,
+  interval: field,
+  linkedRef: field,
+});
+
 async function handlePOST(request: Request): Promise<Response> {
   // Off capability: absent, before anything else runs (capability-model-spec R2).
   const off = requireCapabilityForPath(new URL(request.url).pathname);
@@ -33,10 +46,9 @@ async function handlePOST(request: Request): Promise<Response> {
   if (forged) return forged;
   const unpaid = await enforcePaidApi(catalogDb, ctx.userId, ROUTE);
   if (unpaid) return unpaid;
-  let body: Record<string, unknown>;
+  let input: RequestInput;
   try {
-    const parsed = await request.json();
-    body = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+    input = requestBody.parse(await request.json());
   } catch {
     return NextResponse.json({ error: "Send the request's details as JSON." }, { status: 400 });
   }
@@ -48,7 +60,7 @@ async function handlePOST(request: Request): Promise<Response> {
       stripe: stripeCalls,
       ...ctx,
       currency: await getSetting({ tenant, catalog: catalogDb }, "billing.currency"),
-      input: body as unknown as RequestInput,
+      input,
     });
     return NextResponse.json({ id }, { status: 201 });
   } catch (err) {

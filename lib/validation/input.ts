@@ -142,6 +142,13 @@ export const checkboxField = z
   .union([z.string(), z.undefined()])
   .transform((v) => v === "on" || v === "true" || v === "1");
 
+/** One field of a form on a plain page, as sent: text, or absent. The service that takes it
+ *  checks what it may hold; here it can only be a text of a bounded length, never a file. */
+export const rawField = z.string().max(20_000, "That is too long.").optional();
+
+/** One value of an address's query string: short, or absent. */
+export const queryField = z.string().max(512, "That address is not valid.").optional();
+
 export type ParseResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
 /** The first issue's message, for a form's single error line. */

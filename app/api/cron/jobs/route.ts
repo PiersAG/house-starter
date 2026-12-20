@@ -40,7 +40,10 @@ async function handleGET(request: Request): Promise<Response> {
     total.skipped = run.skipped;
     if (run.done + run.retried + run.failed === 0) break;
   }
-  return NextResponse.json(total, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(
+    { done: total.done, retried: total.retried, failed: total.failed, skipped: total.skipped },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
 
 export const GET = withRequestLog("/api/cron/jobs", withRouteLimit("jobs.run", handleGET));

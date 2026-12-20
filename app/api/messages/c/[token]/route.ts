@@ -6,6 +6,7 @@
 // (verifySameOrigin, lib/csrf.ts, issue 353) — the token in the address is the only key.
 
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { catalogDb } from "@/lib/catalog";
 import { getDb } from "@/lib/db";
 import { verifySameOrigin } from "@/lib/csrf";
@@ -20,6 +21,7 @@ import type { LocaleContext } from "@/lib/locale/format";
 import { recordError } from "@/lib/observability/error-log";
 import { withRequestLog } from "@/lib/observability/with-request-log";
 import { withRouteLimit } from "@/lib/abuse/route-limit";
+import { parseQuery, queryField, rawField } from "@/lib/validation/input";
 
 export const runtime = "nodejs";
 const ROUTE = "/api/messages/c/[token]";
@@ -65,13 +67,17 @@ async function failure(err: unknown, method: string, appName: string): Promise<R
   return pageResponse(502, "Please try again", appName, notice("Something went wrong just now. Please try the link again in a minute."));
 }
 
+const savedQuery = z.object({ saved: queryField });
+const messageForm = z.object({ name: rawField, email: rawField, body: rawField, email_me: rawField });
+
 async function handleGET(request: Request, context: Ctx): Promise<Response> {
   const denied = requireCapabilityForPath(new URL(request.url).pathname);
   if (denied) return denied;
   const { token } = await context.params;
   const appName = await getAppName();
   try {
-    return await render(token, appName, readerOf(request), { saved: new URL(request.url).searchParams.get("saved") === "1" });
+    const asked = parseQuery(savedQuery, new URL(request.url).searchParams);
+    return await render(token, appName, readerOf(request), { saved: asked.ok && asked.data.saved === "1" });
   } catch (err) {
     return failure(err, "GET", appName);
   }
@@ -86,23 +92,23 @@ async function handlePOST(request: Request, context: Ctx): Promise<Response> {
   if (forged) return forged;
   const { token } = await context.params;
   const appName = await getAppName();
-  let form: FormData;
+  let form: z.infer<typeof messageForm>;
   try {
-    form = await request.formData();
+    form = messageForm.parse(Object.fromEntries(await request.formData()));
   } catch {
     return NextResponse.json({ error: "Send the form." }, { status: 400 });
   }
   const deps = { catalog: catalogDb, openTenant: getDb, origin: url.origin, appName, mailer: appMailer, report: reporter(ROUTE, "POST") };
   try {
-    if (form.has("name")) {
+    if (form.name !== undefined) {
       const { threadPath } = await clientStart(deps, token, {
-        clientName: form.get("name"),
-        clientEmail: form.get("email"),
-        body: form.get("body"),
+        clientName: form.name,
+        clientEmail: form.email ?? null,
+        body: form.body ?? null,
       });
       return NextResponse.redirect(new URL(threadPath, url.origin), 303);
     }
-    await clientReply(deps, token, { body: form.get("body") ?? undefined, emailMe: form.get("email_me") === "1" });
+    await clientReply(deps, token, { body: form.body, emailMe: form.email_me === "1" });
     return NextResponse.redirect(new URL(`/api/messages/c/${token}?saved=1`, url.origin), 303);
   } catch (err) {
     if (err instanceof CommsRefusal) {

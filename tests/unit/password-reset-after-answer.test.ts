@@ -46,7 +46,7 @@ vi.mock("@/lib/observability/error-log", () => ({
 }));
 
 import {
-  FORGOT_PASSWORD_ROUTE,
+  RESET_REQUEST_ROUTE,
   requestPasswordResetAfterAnswer,
 } from "@/lib/password-reset";
 
@@ -102,7 +102,7 @@ describe("requestPasswordResetAfterAnswer", () => {
 
     expect(holder.recorded).toHaveLength(1);
     const rec = holder.recorded[0];
-    expect(rec.route).toBe(FORGOT_PASSWORD_ROUTE);
+    expect(rec.route).toBe(RESET_REQUEST_ROUTE);
     expect(rec.method).toBe("POST");
     expect(String(rec.message)).toContain("password-reset request failed");
     expect(String(rec.stack)).toContain("secret-box key missing");

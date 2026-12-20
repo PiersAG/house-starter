@@ -47,7 +47,16 @@
  * .github/workflows/layout-baselines.yml. See docs/layout-guardrail.md.
  */
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
+
+const ROOT = join(__dirname, "..", "..");
+/** An app (it has a brief; the template has none) whose first baselines are not made. */
+const NO_BASELINES_YET =
+  existsSync(join(ROOT, "BUILD-BRIEF.md")) &&
+  !existsSync(join(__dirname, "__screenshots__")) &&
+  !process.argv.includes("--update-snapshots");
 
 /**
  * The widths.
@@ -196,6 +205,15 @@ for (const { label, width, height } of WIDTHS) {
               `horizontal overflow. Something on this page is wider than the ` +
               `space it was given.`,
           ).toBeLessThanOrEqual(client);
+
+          // A new app has no picture of itself yet: the factory takes the template's away
+          // (scaffold/clear-layout-baselines.sh), and one taken now would only be compared
+          // with itself. Gate 1 above still stops a broken page. From the first baseline on
+          // (layout-baselines.yml), a missing picture fails as it always did.
+          if (NO_BASELINES_YET) {
+            test.info().annotations.push({ type: "layout", description: "no baselines in this app yet" });
+            return;
+          }
 
           // ── GATE 2: the layout still looks like its committed baseline. ──
           // Checked second on purpose: when both fail, the failure people read

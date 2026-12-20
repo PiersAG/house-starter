@@ -317,8 +317,12 @@ async function loginAs(page: Page, email: string): Promise<boolean> {
  * matches the parameter is the strongest match (`[key]` → `setting_definitions.key`),
  * then the id-shaped columns. Values that would need URL-encoding are dropped —
  * an encoded probe tests the router, not the authorization boundary.
+ *
+ * The limit is above the number of settings the template has: the first few are all the
+ * operator's own and refuse every write, so at three an app with no route of its own yet
+ * could never show one accepted (K9Coach, 20 Dec 2026).
  */
-function candidatesFor(rows: DumpRow[], param: string, limit = 3): string[] {
+function candidatesFor(rows: DumpRow[], param: string, limit = 40): string[] {
   const exact: string[] = [];
   const idish: string[] = [];
 
@@ -375,6 +379,34 @@ function writeBody(sentinel: string): Record<string, string> {
     notes: sentinel,
     description: sentinel,
   };
+}
+
+/**
+ * One write of the sentinel and, when the route refuses it as the wrong kind of value, one of
+ * a plain `true`. A newly made app has one thing its customer may write, an on/off setting,
+ * which no text fits: without this its first build part could never show a write accepted, or
+ * have anything to delete (K9Coach, 20 Dec 2026). `typed` says which of the two was answered;
+ * a typed write is followed by what it CHANGED in each database, not by a string.
+ */
+async function writeProbe(
+  page: Page,
+  url: string,
+  method: string,
+  sentinel: string,
+): Promise<{ status: number; typed: boolean }> {
+  const post = async (data: Record<string, unknown>) =>
+    (
+      await page.request.fetch(url, {
+        method,
+        data,
+        headers: { "content-type": "application/json", ...(await ownWriteHeaders(page)) },
+        failOnStatusCode: false,
+        timeout: 15_000,
+      })
+    ).status();
+  const status = await post(writeBody(sentinel));
+  if (status !== 422) return { status, typed: false };
+  return { status: await post({ value: true }), typed: true };
 }
 
 /**
@@ -463,15 +495,12 @@ async function plantDeletable(
 ): Promise<Planted> {
   const attempts: string[] = [];
   const before = await dumpRows(dbUrl);
+  // What a resource may be called can live in the shared catalog (a settings key does).
+  const catalog = resolveCatalog();
+  const shared = await dumpRows(catalog.url, catalog.authToken);
   const send = async (url: string, method: string) => {
-    const response = await page.request.fetch(url, {
-      method,
-      data: writeBody(sentinel),
-      headers: { "content-type": "application/json", ...(await ownWriteHeaders(page)) },
-      failOnStatusCode: false,
-      timeout: 15_000,
-    });
-    attempts.push(`${method} ${url} \u2192 ${response.status()}`);
+    const { status } = await writeProbe(page, url, method, sentinel);
+    attempts.push(`${method} ${url} \u2192 ${status}`);
   };
 
   for (const route of DELETE_ROUTES) {
@@ -479,7 +508,7 @@ async function plantDeletable(
     if (collection && POSTABLE.has(collection)) {
       await send(collection, "POST");
     }
-    const pool = route.params.flatMap((param) => candidatesFor(before, param, 8));
+    const pool = route.params.flatMap((param) => [...candidatesFor(before, param), ...candidatesFor(shared, param)]);
     if (pool.length > 0) {
       for (const url of urlsFor(route, pool, "")) {
         for (const method of ["PUT", "POST"] as const) {
@@ -490,14 +519,15 @@ async function plantDeletable(
   }
 
   const after = await dumpRows(dbUrl);
-  const rows = after.filter(({ row }) => JSON.stringify(row).includes(sentinel));
+  const had = new Set(before.map(rowKey));
+  const rows = after.filter((r) => JSON.stringify(r.row).includes(sentinel) || !had.has(rowKey(r)));
 
   const urls = [
     ...new Set(
       DELETE_ROUTES.flatMap((route) => {
         if (route.params.length === 0) return [];
         const pool = route.params.flatMap((param) =>
-          candidatesFor(rows, param, 8),
+          candidatesFor(rows, param),
         );
         return pool.length > 0 ? urlsFor(route, pool, "") : [];
       }),
@@ -639,10 +669,16 @@ test.describe("per-tenant data isolation", () => {
     ).toContain(SENTINEL_A);
 
     for (const route of DATA_ROUTES) {
-      const response = await page.goto(route, {
-        waitUntil: "domcontentloaded",
-      });
-      const body = response ? await response.text() : "";
+      // An API answer is read as a request, not opened as a page: a browser refuses to
+      // open a bare error status (a checkout not set up yet), and that is not a leak.
+      let body: string;
+      if (route.startsWith("/api/")) {
+        const answer = await page.request.get(route, { maxRedirects: 0, failOnStatusCode: false });
+        body = `${await answer.text()}\n${JSON.stringify(answer.headers())}`;
+      } else {
+        const response = await page.goto(route, { waitUntil: "domcontentloaded" });
+        body = response ? await response.text() : "";
+      }
       expect(body, `route ${route} leaked tenant B's sentinel`).not.toContain(
         SENTINEL_B,
       );
@@ -686,7 +722,7 @@ test.describe("per-tenant data isolation", () => {
         "same as proven safe.",
     ).toBe(true);
 
-    const attempts: { url: string; method: string; source: WriteSource; status: number }[] = [];
+    const attempts: { url: string; method: string; source: WriteSource; status: number; typed: boolean }[] = [];
 
     for (const route of WRITE_ROUTES) {
       for (const source of ["own", "cross", "shared"] as const) {
@@ -702,14 +738,7 @@ test.describe("per-tenant data isolation", () => {
 
         for (const url of urls) {
           for (const method of WRITE_METHODS) {
-            const response = await page.request.fetch(url, {
-              method,
-              data: writeBody(sentinel),
-              headers: { "content-type": "application/json", ...(await ownWriteHeaders(page)) },
-              failOnStatusCode: false,
-              timeout: 15_000,
-            });
-            attempts.push({ url, method, source, status: response.status() });
+            attempts.push({ url, method, source, ...(await writeProbe(page, url, method, sentinel)) });
           }
         }
       }
@@ -733,6 +762,15 @@ test.describe("per-tenant data isolation", () => {
           "modified another customer's data.",
       ).not.toContain(sentinel);
     }
+
+    //     And nothing at all may have CHANGED there: a write that carries no sentinel (an
+    //     on/off setting) is caught by the row it altered, not by its text.
+    const rowsB = (rows: DumpRow[]) => rows.map(rowKey).sort();
+    expect(
+      rowsB(afterB),
+      "tenant B's DATABASE is not as it was before tenant A's writes. Only tenant A was " +
+        "signed in, so one customer changed another customer's data.",
+    ).toEqual(rowsB(pools.cross));
 
     // (b) A write may legitimately touch the shared catalog — that is where
     //     control-plane rows live — but only in a row that is ATTRIBUTED to the
@@ -774,7 +812,9 @@ test.describe("per-tenant data isolation", () => {
     ).toBeGreaterThan(0);
 
     const textA = textOf(afterA);
-    const landed = accepted.filter((a) => textA.includes(WRITE_SENTINELS[a.source]));
+    const hadA = new Set(pools.own.map(rowKey));
+    const changedA = afterA.some((r) => !hadA.has(rowKey(r)));
+    const landed = accepted.filter((a) => (a.typed ? changedA : textA.includes(WRITE_SENTINELS[a.source])));
     expect(
       landed.length,
       "a write was ACCEPTED (2xx) but its value is nowhere in tenant A's own " +
@@ -904,7 +944,7 @@ test.describe("per-tenant data isolation", () => {
       if (route.params.length === 0) continue;
       for (const pool of [poolCross, poolShared]) {
         const values = route.params.flatMap((param) =>
-          candidatesFor(pool, param, 8),
+          candidatesFor(pool, param),
         );
         if (values.length === 0) continue;
         for (const url of urlsFor(route, values, "")) {
@@ -954,10 +994,10 @@ test.describe("per-tenant data isolation", () => {
     // attack was actually aimed at and a survivor count alone reads as noise.
     const textB = afterB.map(({ row }) => JSON.stringify(row)).join("\n");
     expect(
-      textB,
+      plantedB.rows.filter((r) => !survivors.has(rowKey(r))).map((r) => r.table),
       "tenant B's planted resource is gone after tenant A attacked its URL — a " +
         "cross-tenant DELETE succeeded.",
-    ).toContain(DELETE_SENTINELS.B);
+    ).toEqual([]);
     expect(
       textB,
       "tenant B's seeded sentinel row is gone after the DELETE attack",
@@ -969,9 +1009,8 @@ test.describe("per-tenant data isolation", () => {
     for (const url of plantedA.urls) await deleteAs(url, ownAttempts);
 
     const afterA = await dumpRows(URL_A!);
-    const stillA = afterA.filter(({ row }) =>
-      JSON.stringify(row).includes(DELETE_SENTINELS.A),
-    );
+    const leftA = new Set(afterA.map(rowKey));
+    const stillA = plantedA.rows.filter((r) => leftA.has(rowKey(r)));
     expect(
       stillA.length,
       "tenant A could not delete its OWN record, so the survival of tenant B's " +

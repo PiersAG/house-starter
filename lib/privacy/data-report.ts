@@ -101,7 +101,7 @@ export async function buildDataReport(
       sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
     );
     for (const { name } of names) {
-      const rows = await opts.tenant.all<Record<string, unknown>>(sql.raw(`SELECT * FROM ${sqlIdent(name)}`));
+      const rows = await opts.tenant.all<Record<string, unknown>>(sql`SELECT * FROM ${sql.identifier(sqlIdent(name))}`);
       ownDatabase.push({ table: name, rows });
     }
   }
