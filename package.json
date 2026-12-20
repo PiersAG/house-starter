@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
+    "test:standalone": "env -u DATABASE_URL -u DATABASE_AUTH_TOKEN tsx scripts/migrate.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "playwright test --project=chromium",
     "homepage:shot": "HOMEPAGE_SHOT=write playwright test --project=chromium tests/e2e/homepage-shot.spec.ts",
