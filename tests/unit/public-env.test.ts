@@ -21,9 +21,15 @@ import { PUBLIC_ENV, SECRET_NAME_PARTS } from "@/config/public-env";
 
 const ROOT = join(__dirname, "..", "..");
 
+// What the factory writes about the app (the brief, the research): prose for people, never
+// run or served, and free to name a variable the app does not have. The template has none,
+// so a newly made app failed here before anyone had worked on it (K9Coach, 20 Dec 2026).
+const PROSE = new Set(["BUILD-BRIEF.md", "PRODUCT-INTELLIGENCE.md", "RESEARCH.md", "GO-TO-MARKET.md", "SPECIFICATION.md"]);
+
 function walk(dir: string): string[] {
   const out: string[] = [];
   for (const name of readdirSync(join(ROOT, dir))) {
+    if (!dir && PROSE.has(name)) continue;
     if (name === "node_modules" || name === ".next" || name === ".git") continue;
     const rel = dir ? `${dir}/${name}` : name;
     if (statSync(join(ROOT, rel)).isDirectory()) {

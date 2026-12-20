@@ -2,21 +2,31 @@
  * The wordmark, the browser-tab picture and the one icon set (app-business-core issue
  * 1563). The generated files themselves are made and checked by the factory.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { brand } from "@/lib/brand";
+import { brand, initials } from "@/lib/brand";
 import { faviconUrl, initialOf, splitName } from "@/lib/brand-mark";
 import { Wordmark } from "@/components/Wordmark";
 import * as icons from "@/components/icons";
 
 const ROOT = resolve(__dirname, "../..");
 const svgOf = (url: string) => decodeURIComponent(url.replace("data:image/svg+xml,", ""));
+// Every test starts from a plain mark of the name's first letter, whatever this app chose:
+// with K9Coach's paw beside its name, three of these failed before anyone had worked on the
+// app (20 Dec 2026). What an app did choose is checked by the factory (agents/brand.py).
 const originalBrand = { ...brand };
+const originalInitials = { ...initials };
+beforeEach(() => {
+  Object.assign(brand, { beside: false, icon: null });
+  Object.assign(initials, { A: "M1 1", M: "M2 2" });
+});
 afterEach(() => {
   Object.assign(brand, originalBrand);
+  for (const k of Object.keys(initials)) delete initials[k];
+  Object.assign(initials, originalInitials);
 });
 
 // The factory draws the same names by the same rules; tests/contract/test_brand.py in
