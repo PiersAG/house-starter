@@ -2,14 +2,14 @@
  * Fonts are half of a theme (app-business-core card LNF.08, A2).
  *
  * A theme's two fonts reach the app through ONE generated file, app/fonts.ts,
- * written by the factory's design stage. It loads them with next/font/google
- * at build time and sets two variables on <html>; tailwind.config.ts reads
+ * written by the factory's design stage. It loads them with next/font/local
+ * from the app's own app/fonts/ files and sets two variables on <html>; tailwind.config.ts reads
  * those through tokens, never through a hardcoded family name. These tests pin
  * each link of that chain, because a break anywhere in it fails silently: the
  * text simply renders in another font.
  */
 import { describe, it, expect } from "vitest";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import postcss from "postcss";
 import tailwindcss from "tailwindcss";
@@ -41,9 +41,14 @@ async function build(markup: string, entry: string): Promise<string> {
 describe("app/fonts.ts — the theme's fonts", () => {
   const fonts = read("app/fonts.ts");
 
-  it("loads fonts only through next/font/google (served from the app, no outside request)", () => {
+  it("loads fonts only through next/font/local, from the app's own app/fonts/ files (no outside request)", () => {
     const imports = [...fonts.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]);
-    expect(imports).toEqual(["next/font/google"]);
+    expect(imports).toEqual(["next/font/local"]);
+    // Every file it names is in app/fonts/, so building the app downloads nothing
+    // (app-business-core #1618: a build with no internet failed on next/font/google).
+    const files = [...fonts.matchAll(/src: "\.\/fonts\/([a-z0-9-]+\.woff2)"/g)].map((m) => m[1]);
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) expect(existsSync(resolve(ROOT, "app/fonts", file)), file).toBe(true);
     expect(fonts).not.toMatch(/https?:\/\//);
     expect(fonts).not.toContain("@import");
   });

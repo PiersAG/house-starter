@@ -5,9 +5,10 @@
 // Do not edit it by hand and do not import a font anywhere else: change
 // the app's fonts by applying a different theme.
 //
-// next/font downloads each font when the app is BUILT and serves it from
-// the app's own address, so no visitor's browser asks Google for it:
-// nothing to add to the security policy and no outside request to declare.
+// The font files are in app/fonts/, copied in by the factory with their
+// licences (app-business-core #1618), so building the app downloads nothing
+// and every visitor gets them from the app's own address: nothing to add to
+// the security policy and no outside request to declare.
 // app/layout.tsx puts themeFontClassName on <html>; tailwind.config.ts
 // reads the variables it sets (--font-theme-sans, --font-theme-display).
 //
@@ -18,12 +19,15 @@
 // and the sign-up card jumped (layout shift 0.14 on the slow phone test).
 //
 // Theme: neutral — Public Sans for text and headings.
-import { Public_Sans } from "next/font/google";
+import localFont from "next/font/local";
 
-const text = Public_Sans({
-  subsets: ["latin"],
+// text font: Public Sans
+const PublicSans = localFont({
+  src: "./fonts/public-sans.woff2",
+  weight: "100 900",
   display: "optional",
   variable: "--font-theme-sans",
+  adjustFontFallback: "Arial",
 });
 
-export const themeFontClassName = [text.variable].join(" ");
+export const themeFontClassName = [PublicSans.variable].join(" ");
