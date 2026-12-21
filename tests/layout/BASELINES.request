@@ -33,3 +33,4 @@ accepted it.
 - 2026-12-17 — every page carries the app's name at the top, its wordmark
   (app-business-core issue 1563, LNF.11), and the icons are the template's own
   set. An intended change to every picture: the same layout below one new bar.
+2026-12-21: fonts now load from the app's own files (next/font/local, app-business-core #1618); the same Public Sans from a different cut renders text slightly differently (2 of the guarded page widths differed by about 2%).

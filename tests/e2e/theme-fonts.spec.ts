@@ -15,10 +15,11 @@ import { resolve } from "node:path";
 
 const fontsFile = readFileSync(resolve(__dirname, "../../app/fonts.ts"), "utf8");
 
-/** `const text = Source_Sans_3({` -> "Source Sans 3". */
+/** `// text font: Source Sans 3` then `const SourceSans3 = localFont({` -> "SourceSans3",
+ *  the family name next/font/local gives the page (the const's name). */
 function family(role: "text" | "headings"): string | null {
-  const m = new RegExp(`const ${role} = ([A-Za-z0-9_]+)\\(`).exec(fontsFile);
-  return m ? m[1].replace(/_/g, " ") : null;
+  const m = new RegExp(`// ${role} font: .+\\nconst ([A-Za-z0-9_]+) = localFont\\(`).exec(fontsFile);
+  return m ? m[1] : null;
 }
 
 const textFont = family("text");
@@ -59,6 +60,6 @@ test("the page renders in the theme's fonts, served from the app itself", async 
   expect(seen.faces.map((f) => f.replace(/['"]/g, ""))).toContain(textFont);
   expect(seen.textLoaded).toBe(true);
   expect(seen.headingsLoaded).toBe(true);
-  // No outside request: next/font serves the files from /_next/static/media.
+  // No outside request: the files are the app's own (app/fonts/), served from /_next/static/media.
   expect(outside).toEqual([]);
 });
