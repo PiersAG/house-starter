@@ -11,9 +11,10 @@ for **headings** (often the same). The factory's design stage writes them into
 **`app/fonts.ts`**, the only file that loads a font. The template's own copy is
 the `neutral` theme's (Public Sans).
 
-`app/fonts.ts` uses `next/font/local` with the font files in `app/fonts/`, copied
-in by the factory with their licences (app-business-core #1618), so building the
-app downloads nothing. They are served from the app's own address
+`app/fonts.ts` uses `next/font/local` with the font files in `app/fonts/`: every
+font on the factory's list, each with its licence (app-business-core #1618), so
+building the app downloads nothing and a theme change rewrites only `app/fonts.ts`.
+Only the fonts `app/fonts.ts` names reach a visitor. They are served from the app's own address
 (`/_next/static/media/…`), so:
 
 - no visitor's browser ever contacts Google — nothing to add to the security
