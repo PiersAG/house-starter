@@ -6,7 +6,7 @@
 // the app's fonts by applying a different theme.
 //
 // The font files are in app/fonts/, copied in by the factory with their
-// licences (app-business-core #1618), so building the app downloads nothing
+// licences (app-business-core issue 1618), so building the app downloads nothing
 // and every visitor gets them from the app's own address: nothing to add to
 // the security policy and no outside request to declare.
 // app/layout.tsx puts themeFontClassName on <html>; tailwind.config.ts
